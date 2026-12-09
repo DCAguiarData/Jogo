@@ -1,0 +1,3141 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DRIFT SIMULATOR — DataCultureAcademy</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23293325'/%3E%3Cpath d='M10 21v22h7c8 0 11-11 18-11 4 0 7 3 7 7' fill='none' stroke='%2348872B' stroke-width='4.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M10 21h7c8 0 11 11 18 11 4 0 7-3 7-7l6-8 7 18-10-4' fill='none' stroke='%23ffffff' stroke-width='4.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      /* DataCultureAcademy Brand Palette */
+      --brand-primary: #48872B;
+      --brand-mid: #39542C;
+      --brand-dark: #293325;
+      --brand-bright: #66b83f;
+      --brand-glow: rgba(72, 135, 43, 0.42);
+
+      --bg-void: #070a06;
+      --panel-bg: rgba(20, 26, 18, 0.88);
+      --panel-border: rgba(72, 135, 43, 0.34);
+      --text-primary: #f3f7f1;
+      --text-muted: rgba(220, 232, 215, 0.60);
+      --accent-wood: #d49b5a;
+      --accent-amber: #d9a441;
+      --accent-brake: #e53945;
+
+      --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: "JetBrains Mono", "Cascadia Code", "Consolas", "SFMono-Regular", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #simCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background: var(--bg-void);
+    }
+
+    /* Minimalist HUD Layer */
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 24px;
+    }
+
+    .hud-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+    }
+
+    .brand-cluster {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .brand-signature {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo-svg {
+      height: 22px;
+      width: auto;
+      display: block;
+      filter: drop-shadow(0 0 8px rgba(72, 135, 43, 0.35));
+    }
+
+    .brand-wordmark {
+      font-size: 14px;
+      letter-spacing: -0.01em;
+      line-height: 1;
+      color: var(--text-primary);
+    }
+
+    .brand-wordmark .w-data {
+      font-weight: 700;
+      color: #f3f7f1;
+    }
+
+    .brand-wordmark .w-culture {
+      font-weight: 700;
+      color: var(--brand-bright);
+    }
+
+    .brand-wordmark .w-academy {
+      font-weight: 400;
+      color: rgba(243, 247, 241, 0.85);
+    }
+
+    .mode-tag {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      padding: 3px 7px;
+      border-radius: 3px;
+      background: rgba(72, 135, 43, 0.18);
+      border: 1px solid rgba(72, 135, 43, 0.48);
+      color: var(--brand-bright);
+      text-transform: uppercase;
+      transition: all 0.15s ease;
+    }
+
+    .mode-tag.crates-mode {
+      background: rgba(212, 155, 90, 0.18);
+      border-color: rgba(212, 155, 90, 0.52);
+      color: #f0c086;
+    }
+
+    .controls-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.03em;
+    }
+
+    .controls-strip kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      margin-right: 3px;
+      border-radius: 3px;
+      border: 1px solid rgba(72, 135, 43, 0.38);
+      background: rgba(41, 51, 37, 0.65);
+      color: #e6f2e1;
+      font-family: var(--font-mono);
+      font-size: 10px;
+    }
+
+    /* Score & Optional Crates Cluster (Top Center) */
+    .score-cluster {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: baseline;
+      gap: 22px;
+    }
+
+    .score-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .score-block.hidden {
+      display: none;
+    }
+
+    .hud-label {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .score-value {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+      color: var(--text-primary);
+    }
+
+    .score-value.best {
+      font-size: 18px;
+      color: rgba(210, 228, 202, 0.68);
+    }
+
+    .score-value.crates {
+      font-size: 18px;
+      color: var(--accent-wood);
+    }
+
+    .live-drift-banner {
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    .live-drift-banner.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .live-drift-points {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--brand-bright);
+      text-shadow: 0 0 14px var(--brand-glow);
+    }
+
+    .live-drift-mult {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: rgba(72, 135, 43, 0.28);
+      border: 1px solid rgba(102, 184, 63, 0.6);
+      color: #d9f7cb;
+    }
+
+    /* Top Right Mode Switcher & Physics Button */
+    .top-right-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .mode-switch {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 6px;
+      background: rgba(20, 26, 18, 0.78);
+      border: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+    }
+
+    .mode-switch-btn {
+      background: transparent;
+      border: none;
+      color: rgba(220, 232, 215, 0.62);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      padding: 5px 9px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .mode-switch-btn:hover {
+      color: #fff;
+    }
+
+    .mode-switch-btn.active {
+      background: rgba(72, 135, 43, 0.42);
+      color: #ecfae5;
+    }
+
+    .mode-switch-btn.active.crates-active {
+      background: rgba(212, 155, 90, 0.28);
+      color: #f8d2a2;
+    }
+
+    .hud-pill-btn {
+      background: rgba(41, 51, 37, 0.72);
+      border: 1px solid var(--panel-border);
+      color: rgba(243, 247, 241, 0.85);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 6px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .hud-pill-btn:hover {
+      border-color: var(--brand-bright);
+      color: #fff;
+      background: rgba(57, 84, 44, 0.88);
+    }
+
+    .hud-pill-btn.active {
+      border-color: var(--brand-bright);
+      background: rgba(72, 135, 43, 0.35);
+      color: #e4fad9;
+    }
+
+    /* Bottom Telemetry Bar */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+    }
+
+    .telemetry-left {
+      display: flex;
+      align-items: flex-end;
+      gap: 28px;
+    }
+
+    .speed-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .speed-number {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 0.92;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      text-align: right;
+      min-width: 3ch;
+    }
+
+    .speed-unit {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+
+    .angle-readout {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 82px;
+    }
+
+    .angle-number {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 28px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--text-primary);
+      transition: color 0.12s ease;
+    }
+
+    .angle-number.drifting {
+      color: var(--brand-bright);
+    }
+
+    .angle-number.extreme {
+      color: var(--accent-amber);
+    }
+
+    .telemetry-right {
+      display: flex;
+      align-items: flex-end;
+      gap: 18px;
+    }
+
+    .gauge-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 174px;
+    }
+
+    .gauge-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .gauge-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .gauge-pct {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 10px;
+      color: rgba(235, 244, 232, 0.78);
+    }
+
+    .gauge-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(57, 84, 44, 0.35);
+      overflow: hidden;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width 0.05s linear, background-color 0.12s ease;
+    }
+
+    #throttleBar {
+      background: var(--brand-bright);
+    }
+
+    #rearGripBar {
+      background: var(--brand-primary);
+      width: 100%;
+    }
+
+    .handbrake-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 86px;
+      height: 54px;
+      border-radius: 6px;
+      border: 1px solid rgba(57, 84, 44, 0.45);
+      background: rgba(26, 33, 24, 0.68);
+      color: rgba(214, 228, 209, 0.36);
+      font-family: var(--font-mono);
+      transition: all 0.08s ease;
+    }
+
+    .handbrake-badge .hb-icon {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      line-height: 1.1;
+    }
+
+    .handbrake-badge .hb-sub {
+      font-size: 8px;
+      letter-spacing: 0.16em;
+      margin-top: 2px;
+    }
+
+    .handbrake-badge.engaged {
+      border-color: rgba(229, 57, 69, 0.92);
+      background: rgba(229, 57, 69, 0.24);
+      color: #ff6b76;
+      box-shadow: 0 0 18px rgba(229, 57, 69, 0.35);
+    }
+
+    /* Status Toast */
+    .status-toast {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 6px 14px;
+      border-radius: 4px;
+      background: rgba(26, 35, 23, 0.90);
+      border: 1px solid rgba(72, 135, 43, 0.55);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.16em;
+      color: #e9f6e4;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 15;
+    }
+
+    .status-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Pause Overlay */
+    .pause-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 12, 7, 0.72);
+      backdrop-filter: blur(5px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      z-index: 25;
+    }
+
+    .pause-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .pause-title {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.36em;
+      padding-left: 0.36em;
+      color: #f3f7f1;
+    }
+
+    .pause-hint {
+      font-size: 12px;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+    }
+
+    /* Collapsible Physics Calibration Panel (Key P) */
+    .tuning-panel {
+      position: fixed;
+      top: 62px;
+      right: 24px;
+      width: 304px;
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      backdrop-filter: blur(12px);
+      padding: 14px 16px;
+      z-index: 20;
+      opacity: 0;
+      transform: translateX(18px);
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .tuning-panel.open {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .tuning-panel::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .tuning-panel::-webkit-scrollbar-thumb {
+      background: rgba(72, 135, 43, 0.45);
+      border-radius: 99px;
+    }
+
+    .tuning-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(72, 135, 43, 0.24);
+    }
+
+    .tuning-title {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--text-primary);
+    }
+
+    .tuning-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tuning-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tuning-row-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .tuning-name {
+      color: rgba(235, 244, 232, 0.82);
+    }
+
+    .tuning-val {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--brand-bright);
+    }
+
+    .tuning-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(57, 84, 44, 0.55);
+      outline: none;
+      cursor: pointer;
+    }
+
+    .tuning-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #f3f7f1;
+      border: 2px solid var(--brand-primary);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .tuning-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    .tuning-slider::-moz-range-thumb {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: #f3f7f1;
+      border: 2px solid var(--brand-primary);
+      cursor: pointer;
+    }
+
+    .tuning-footer {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(72, 135, 43, 0.24);
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .reset-tuning-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 5px;
+      border: 1px solid rgba(72, 135, 43, 0.62);
+      background: rgba(72, 135, 43, 0.22);
+      color: #d6f5c7;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .reset-tuning-btn:hover {
+      background: rgba(72, 135, 43, 0.42);
+      color: #fff;
+    }
+
+    @media (max-width: 1180px) {
+      .brand-wordmark { display: none; }
+      .score-row { gap: 14px; }
+    }
+
+    @media (max-width: 880px) {
+      .controls-strip { display: none; }
+      .mode-tag { display: none; }
+      .speed-number { font-size: 38px; min-width: 3ch; }
+      .angle-number { font-size: 22px; }
+      .gauge-group { width: 130px; }
+      .tuning-panel { width: 264px; right: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="simCanvas"></canvas>
+
+  <!-- Minimalist Telemetry HUD -->
+  <div class="hud-layer">
+    <div class="hud-top">
+      <div class="brand-cluster">
+        <div class="brand-signature">
+          <!-- DataCultureAcademy DCA Intertwined Ribbon Monogram -->
+          <svg class="brand-logo-svg" viewBox="0 0 132 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="DCA Logo">
+            <defs>
+              <linearGradient id="dcaGradA" x1="6" y1="8" x2="124" y2="40" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#39542C" />
+                <stop offset="45%" stop-color="#48872B" />
+                <stop offset="100%" stop-color="#66b83f" />
+              </linearGradient>
+              <linearGradient id="dcaGradB" x1="10" y1="40" x2="122" y2="8" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#66b83f" />
+                <stop offset="52%" stop-color="#48872B" />
+                <stop offset="100%" stop-color="#39542C" />
+              </linearGradient>
+            </defs>
+            <path d="M10 10 L10 38 L22 38 C36 38 42 29 50 20 C57 12 65 9 74 10 C80 11 85 14 88 18"
+                  stroke="url(#dcaGradB)" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M22 10 C36 10 42 19 50 28 C57 36 65 39 74 38 C85 37 92 27 101 12 L117 38"
+                  stroke="#070a06" stroke-width="10.2" stroke-linecap="round" stroke-linejoin="round" opacity="0.55" />
+            <path d="M10 10 L22 10 C36 10 42 19 50 28 C57 36 65 39 74 38 C85 37 92 27 101 11 L118 38"
+                  stroke="url(#dcaGradA)" stroke-width="6.8" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M97 29 L118 38"
+                  stroke="#66b83f" stroke-width="5.2" stroke-linecap="round" />
+          </svg>
+          <div class="brand-wordmark">
+            <span class="w-data">Data</span><span class="w-culture">Culture</span><span class="w-academy">Academy</span>
+          </div>
+          <span class="mode-tag" id="modeTag">Pista Livre</span>
+        </div>
+
+        <div class="controls-strip">
+          <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> Dirigir</span>
+          <span><kbd>ESPAÇO</kbd> Freio de mão</span>
+          <span><kbd>M</kbd> Modo</span>
+          <span><kbd>R</kbd> Reiniciar</span>
+          <span><kbd>ESC</kbd> Pausar</span>
+          <span><kbd>P</kbd> Física</span>
+        </div>
+      </div>
+
+      <div class="score-cluster">
+        <div class="score-row">
+          <div class="score-block">
+            <div class="hud-label">Pontuação</div>
+            <div class="score-value" id="scoreValue">0</div>
+          </div>
+          <div class="score-block hidden" id="cratesScoreBlock">
+            <div class="hud-label">Caixas</div>
+            <div class="score-value crates" id="cratesValue">0/68</div>
+          </div>
+          <div class="score-block">
+            <div class="hud-label">Recorde</div>
+            <div class="score-value best" id="highScoreValue">0</div>
+          </div>
+        </div>
+        <div class="live-drift-banner" id="liveDriftBanner">
+          <span class="live-drift-points" id="liveDriftPoints">+0</span>
+          <span class="live-drift-mult" id="liveDriftMult">x1.0</span>
+        </div>
+      </div>
+
+      <div class="top-right-actions">
+        <div class="mode-switch" role="group" aria-label="Modo de Arena">
+          <button type="button" class="mode-switch-btn active" id="btnModeFree">PISTA LIVRE</button>
+          <button type="button" class="mode-switch-btn" id="btnModeCrates">CAIXAS</button>
+        </div>
+        <button type="button" class="hud-pill-btn" id="toggleTuningBtn">[P] FÍSICA</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="telemetry-left">
+        <div class="speed-readout">
+          <div class="speed-number" id="speedValue">0</div>
+          <div class="speed-unit">KM/H</div>
+        </div>
+        <div class="angle-readout">
+          <div class="hud-label">Ângulo Drift</div>
+          <div class="angle-number" id="angleValue">0°</div>
+        </div>
+      </div>
+
+      <div class="telemetry-right">
+        <div class="gauge-group">
+          <div class="gauge-item">
+            <div class="gauge-header">
+              <span class="hud-label">Aceleração</span>
+              <span class="gauge-pct" id="throttlePct">0%</span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill" id="throttleBar"></div>
+            </div>
+          </div>
+          <div class="gauge-item">
+            <div class="gauge-header">
+              <span class="hud-label">Aderência Traseira</span>
+              <span class="gauge-pct" id="rearGripPct">100%</span>
+            </div>
+            <div class="gauge-track">
+              <div class="gauge-fill" id="rearGripBar"></div>
+            </div>
+          </div>
+        </div>
+        <div class="handbrake-badge" id="handbrakeBadge">
+          <div class="hb-icon">P</div>
+          <div class="hb-sub">FREIO MÃO</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Transient Status Notification -->
+  <div class="status-toast" id="statusToast"></div>
+
+  <!-- Pause Overlay -->
+  <div class="pause-overlay" id="pauseOverlay">
+    <div class="pause-title">PAUSADO</div>
+    <div class="pause-hint">Pressione ESC para continuar · M para alternar modo · R para reiniciar</div>
+  </div>
+
+  <!-- Collapsible Real-Time Physics Calibration Panel -->
+  <aside class="tuning-panel" id="tuningPanel" aria-label="Ajustes de Física">
+    <div class="tuning-header">
+      <span class="tuning-title">CALIBRAÇÃO FÍSICA</span>
+      <span class="hud-label">TECLA P</span>
+    </div>
+    <div class="tuning-list" id="tuningList"></div>
+    <div class="tuning-footer">
+      <button type="button" class="reset-tuning-btn" id="resetTuningBtn">Restaurar Padrão</button>
+    </div>
+  </aside>
+
+  <script>
+    "use strict";
+
+    /**
+     * =========================================================================
+     * 1. BRAND PALETTE, MODES & PHYSICS CONFIGURATION
+     * =========================================================================
+     */
+    const BRAND = Object.freeze({
+      primary: "#48872B",
+      mid: "#39542C",
+      dark: "#293325",
+      bright: "#66b83f",
+      voidBg: "#070a06",
+      asphalt: "#171b16"
+    });
+
+    const ARENA_MODES = Object.freeze({
+      FREE: "free",
+      CRATES: "crates"
+    });
+
+    const PIXELS_PER_METER = 20;
+    const FIXED_DT = 1 / 120; // 120 Hz fixed physics substep for frame-rate independence
+    const GRAVITY = 9.81;
+
+    const DEFAULT_PHYSICS_CONFIG = Object.freeze({
+      enginePower: 1.0,
+      maxSpeed: 175,
+      steerSensitivity: 1.0,
+      frontGrip: 1.28,
+      rearGrip: 1.18,
+      handbrakePower: 1.0,
+      inertia: 1.0,
+      friction: 1.0,
+      gripRecovery: 1.0,
+      smokeIntensity: 1.0
+    });
+
+    const TUNING_SCHEMA = [
+      { key: "enginePower",      label: "Potência do motor",        min: 0.5,  max: 2.0,  step: 0.05, unit: "x",     decimals: 2 },
+      { key: "maxSpeed",         label: "Velocidade máxima",        min: 100,  max: 260,  step: 5,    unit: " km/h", decimals: 0 },
+      { key: "steerSensitivity", label: "Sensibilidade da direção", min: 0.5,  max: 1.8,  step: 0.05, unit: "x",     decimals: 2 },
+      { key: "frontGrip",        label: "Aderência dianteira",      min: 0.6,  max: 2.0,  step: 0.02, unit: "μ",     decimals: 2 },
+      { key: "rearGrip",         label: "Aderência traseira",       min: 0.5,  max: 1.8,  step: 0.02, unit: "μ",     decimals: 2 },
+      { key: "handbrakePower",   label: "Intensidade freio de mão", min: 0.4,  max: 1.8,  step: 0.05, unit: "x",     decimals: 2 },
+      { key: "inertia",          label: "Inércia",                  min: 0.5,  max: 2.0,  step: 0.05, unit: "x",     decimals: 2 },
+      { key: "friction",         label: "Atrito",                   min: 0.4,  max: 2.2,  step: 0.05, unit: "x",     decimals: 2 },
+      { key: "gripRecovery",     label: "Recuperação de aderência", min: 0.3,  max: 2.5,  step: 0.05, unit: "x",     decimals: 2 },
+      { key: "smokeIntensity",   label: "Intensidade da fumaça",    min: 0.0,  max: 2.0,  step: 0.05, unit: "x",     decimals: 2 }
+    ];
+
+    class PhysicsConfig {
+      constructor() {
+        this.values = { ...DEFAULT_PHYSICS_CONFIG };
+      }
+      set(key, value) {
+        if (Object.prototype.hasOwnProperty.call(this.values, key)) {
+          this.values[key] = value;
+        }
+      }
+      get(key) {
+        return this.values[key];
+      }
+      reset() {
+        this.values = { ...DEFAULT_PHYSICS_CONFIG };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 2. INPUT MANAGER
+     * =========================================================================
+     */
+    class InputManager {
+      constructor(callbacks) {
+        this.callbacks = callbacks || {};
+        this.keys = {
+          up: false,
+          down: false,
+          left: false,
+          right: false,
+          handbrake: false
+        };
+
+        this._onKeyDown = this._handleKeyDown.bind(this);
+        this._onKeyUp = this._handleKeyUp.bind(this);
+        this._onBlur = this.clearAll.bind(this);
+        this._onVisibility = () => {
+          if (document.hidden) this.clearAll();
+        };
+
+        window.addEventListener("keydown", this._onKeyDown, { passive: false });
+        window.addEventListener("keyup", this._onKeyUp, { passive: false });
+        window.addEventListener("blur", this._onBlur);
+        document.addEventListener("visibilitychange", this._onVisibility);
+      }
+
+      _handleKeyDown(e) {
+        const code = e.code;
+        if (
+          code === "ArrowUp" ||
+          code === "ArrowDown" ||
+          code === "ArrowLeft" ||
+          code === "ArrowRight" ||
+          code === "Space"
+        ) {
+          e.preventDefault();
+          if (document.activeElement && document.activeElement !== document.body) {
+            document.activeElement.blur();
+          }
+        }
+
+        switch (code) {
+          case "ArrowUp":    this.keys.up = true; break;
+          case "ArrowDown":  this.keys.down = true; break;
+          case "ArrowLeft":  this.keys.left = true; break;
+          case "ArrowRight": this.keys.right = true; break;
+          case "Space":      this.keys.handbrake = true; break;
+          case "KeyR":
+            if (!e.repeat && this.callbacks.onReset) this.callbacks.onReset();
+            break;
+          case "Escape":
+            if (!e.repeat && this.callbacks.onPauseToggle) this.callbacks.onPauseToggle();
+            break;
+          case "KeyP":
+            if (!e.repeat && this.callbacks.onTuningToggle) this.callbacks.onTuningToggle();
+            break;
+          case "KeyM":
+            if (!e.repeat && this.callbacks.onModeToggle) this.callbacks.onModeToggle();
+            break;
+        }
+      }
+
+      _handleKeyUp(e) {
+        switch (e.code) {
+          case "ArrowUp":    this.keys.up = false; break;
+          case "ArrowDown":  this.keys.down = false; break;
+          case "ArrowLeft":  this.keys.left = false; break;
+          case "ArrowRight": this.keys.right = false; break;
+          case "Space":      this.keys.handbrake = false; break;
+        }
+      }
+
+      clearAll() {
+        this.keys.up = false;
+        this.keys.down = false;
+        this.keys.left = false;
+        this.keys.right = false;
+        this.keys.handbrake = false;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 3. VEHICLE PHYSICS ENGINE (DYNAMIC BICYCLE + DRIFT SLIP MODEL)
+     * =========================================================================
+     */
+    class CarPhysics {
+      constructor(config, spawnX, spawnY, spawnAngle) {
+        this.config = config;
+        this.spawnX = spawnX;
+        this.spawnY = spawnY;
+        this.spawnAngle = spawnAngle;
+
+        this.length = 4.45;
+        this.width = 1.96;
+        this.wheelbaseFront = 1.32;
+        this.wheelbaseRear = 1.38;
+        this.wheelbase = this.wheelbaseFront + this.wheelbaseRear;
+        this.halfTrack = 0.86;
+        this.cgHeight = 0.50;
+        this.baseMass = 1280;
+        this.maxSteerAngle = 41 * (Math.PI / 180);
+
+        this.reset();
+      }
+
+      reset() {
+        this.x = this.spawnX;
+        this.y = this.spawnY;
+        this.angle = this.spawnAngle;
+
+        this.vx = 0;
+        this.vy = 0;
+        this.angularVelocity = 0;
+
+        this.vLong = 0;
+        this.vLat = 0;
+        this.speed = 0;
+        this.longAccel = 0;
+
+        this.steerAngle = 0;
+        this.throttleInput = 0;
+        this.brakeInput = 0;
+        this.handbrakeActive = false;
+        this.reversing = false;
+
+        this.rearGripState = 1.0;
+
+        this.driftAngleDeg = 0;
+        this.signedDriftAngleRad = 0;
+        this.rearSlipIntensity = 0;
+        this.frontSlipIntensity = 0;
+        this.brakeLightsOn = false;
+        this.wheelSpin = 0;
+      }
+
+      _tireLateralForce(slipAngle, peakForce, stiffness, shape) {
+        return -peakForce * Math.sin(shape * Math.atan(stiffness * slipAngle));
+      }
+
+      step(dt, input) {
+        const cfg = this.config.values;
+
+        const mass = this.baseMass * (0.65 + 0.35 * cfg.inertia);
+        const inertiaZ = mass * 2.15 * (0.65 + 0.35 * cfg.inertia);
+
+        const cosA = Math.cos(this.angle);
+        const sinA = Math.sin(this.angle);
+        const fx = cosA;
+        const fy = sinA;
+        const rx = -sinA;
+        const ry = cosA;
+
+        const vLong = this.vx * fx + this.vy * fy;
+        const vLat = this.vx * rx + this.vy * ry;
+        const speed = Math.hypot(this.vx, this.vy);
+
+        this.vLong = vLong;
+        this.vLat = vLat;
+        this.speed = speed;
+
+        const rawThrottle = input.up ? 1 : 0;
+        const rawBrake = input.down ? 1 : 0;
+        this.handbrakeActive = Boolean(input.handbrake);
+
+        const pedalRate = 10.0;
+        this.throttleInput += (rawThrottle - this.throttleInput) * Math.min(1, pedalRate * dt);
+        this.brakeInput += (rawBrake - this.brakeInput) * Math.min(1, pedalRate * dt);
+
+        const steerInput = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+        const isCountersteering =
+          Math.abs(vLat) > 1.2 &&
+          steerInput !== 0 &&
+          Math.sign(steerInput) === Math.sign(vLat);
+
+        const speedFactor = Math.min(1, speed / 48);
+        const highSpeedCap = isCountersteering ? 1.0 : (1.0 - 0.32 * speedFactor);
+        const targetSteer =
+          steerInput *
+          this.maxSteerAngle *
+          Math.min(1.22, 0.72 + 0.28 * cfg.steerSensitivity) *
+          highSpeedCap;
+
+        const steerSpeed = (steerInput !== 0 ? 6.8 : 8.5) * cfg.steerSensitivity;
+        const steerStep = steerSpeed * dt;
+        const steerDiff = targetSteer - this.steerAngle;
+        if (Math.abs(steerDiff) <= steerStep) {
+          this.steerAngle = targetSteer;
+        } else {
+          this.steerAngle += Math.sign(steerDiff) * steerStep;
+        }
+
+        const totalWeight = mass * GRAVITY;
+        const staticFrontLoad = totalWeight * (this.wheelbaseRear / this.wheelbase);
+        const staticRearLoad = totalWeight * (this.wheelbaseFront / this.wheelbase);
+
+        const weightShift = mass * this.longAccel * (this.cgHeight / this.wheelbase);
+        const frontLoad = Math.max(totalWeight * 0.28, Math.min(totalWeight * 0.72, staticFrontLoad - weightShift));
+        const rearLoad = Math.max(totalWeight * 0.28, Math.min(totalWeight * 0.72, staticRearLoad + weightShift));
+
+        const maxSpeedMs = cfg.maxSpeed / 3.6;
+        const baseEngineForce = mass * 10.6 * cfg.enginePower;
+        const baseBrakeForce = mass * 15.0;
+        const rollingCoeff = 0.22 * cfg.friction;
+
+        const aeroDragCoeff = Math.max(
+          0.08,
+          (baseEngineForce - rollingCoeff * mass * maxSpeedMs * 0.04) / (maxSpeedMs * maxSpeedMs)
+        );
+
+        let driveForce = 0;
+        let frontBrakeForce = 0;
+        let rearBrakeForce = 0;
+        this.reversing = false;
+
+        if (this.throttleInput > 0.01) {
+          const lowEndTorque = 1.0 + 0.28 * Math.exp(-Math.abs(vLong) / 14);
+          driveForce = this.throttleInput * baseEngineForce * lowEndTorque;
+        }
+
+        if (this.brakeInput > 0.01) {
+          if (vLong > 0.9) {
+            const bf = this.brakeInput * baseBrakeForce;
+            frontBrakeForce = bf * 0.65;
+            rearBrakeForce = bf * 0.35;
+          } else {
+            this.reversing = true;
+            const maxRevSpeed = 12.5;
+            if (vLong > -maxRevSpeed) {
+              driveForce -= this.brakeInput * baseEngineForce * 0.48;
+            }
+          }
+        }
+
+        this.brakeLightsOn = (this.brakeInput > 0.05 && !this.reversing) || this.handbrakeActive;
+
+        const rawSlipAngle = speed > 1.2 ? Math.abs(Math.atan2(vLat, Math.abs(vLong) + 0.5)) : 0;
+        const steerRatio = Math.abs(this.steerAngle) / this.maxSteerAngle;
+        const lowSpeedLaunchSlip = this.throttleInput * Math.max(0, 1 - speed / 26) * (0.28 + 0.72 * steerRatio);
+        const driftThrottleSlip = this.throttleInput * Math.min(1, rawSlipAngle / 0.42) * 0.78;
+        const targetWheelSpin = Math.min(1, Math.max(lowSpeedLaunchSlip, driftThrottleSlip) * Math.min(1.4, cfg.enginePower));
+        this.wheelSpin += (targetWheelSpin - this.wheelSpin) * Math.min(1, 9.0 * dt);
+
+        let targetRearGripFactor = 1.0;
+        if (this.handbrakeActive) {
+          const hbDrop = Math.min(0.82, 0.64 * cfg.handbrakePower);
+          targetRearGripFactor = Math.max(0.18, 1.0 - hbDrop);
+          if (Math.abs(vLong) > 0.4) {
+            rearBrakeForce += mass * 4.4 * cfg.handbrakePower;
+          }
+        } else {
+          const powerSlideDrop = this.wheelSpin * 0.46;
+          const slideDrop = Math.min(0.18, rawSlipAngle * 0.22);
+          targetRearGripFactor = Math.max(0.36, 1.0 - powerSlideDrop - slideDrop);
+        }
+
+        if (targetRearGripFactor < this.rearGripState) {
+          const lossRate = this.handbrakeActive ? (14.0 * cfg.handbrakePower) : 7.5;
+          this.rearGripState += (targetRearGripFactor - this.rearGripState) * Math.min(1, lossRate * dt);
+        } else {
+          const recoveryRate = 1.85 * cfg.gripRecovery;
+          this.rearGripState += (targetRearGripFactor - this.rearGripState) * Math.min(1, recoveryRate * dt);
+        }
+        this.rearGripState = Math.max(0.16, Math.min(1.0, this.rearGripState));
+
+        const vFrontX = vLong;
+        const vFrontY = vLat + this.angularVelocity * this.wheelbaseFront;
+        const vRearX = vLong;
+        const vRearY = vLat - this.angularVelocity * this.wheelbaseRear;
+
+        const cosS = Math.cos(this.steerAngle);
+        const sinS = Math.sin(this.steerAngle);
+        const vFrontWheelLong = vFrontX * cosS + vFrontY * sinS;
+        const vFrontWheelLat = -vFrontX * sinS + vFrontY * cosS;
+
+        const speedRegFront = Math.abs(vFrontWheelLong) + 1.35;
+        const speedRegRear = Math.abs(vRearX) + 1.35;
+
+        const frontSlipAngle = Math.atan2(vFrontWheelLat, speedRegFront);
+        const rearSlipAngle = Math.atan2(vRearY, speedRegRear);
+
+        const frontMu = cfg.frontGrip * (this.handbrakeActive ? 0.94 : 1.0);
+        const rearMu = cfg.rearGrip * this.rearGripState;
+
+        let fFrontWheelLat = this._tireLateralForce(frontSlipAngle, frontMu * frontLoad, 4.8, 1.38);
+        let fRearLat = this._tireLateralForce(rearSlipAngle, rearMu * rearLoad, 4.6, 1.35);
+
+        if (speed < 3.0) {
+          const maxSafeFront = (mass * 0.45 * Math.abs(vFrontWheelLat)) / dt;
+          const maxSafeRear = (mass * 0.45 * Math.abs(vRearY)) / dt;
+          if (Math.abs(fFrontWheelLat) > maxSafeFront) fFrontWheelLat = Math.sign(fFrontWheelLat) * maxSafeFront;
+          if (Math.abs(fRearLat) > maxSafeRear) fRearLat = Math.sign(fRearLat) * maxSafeRear;
+        }
+
+        const fFrontLocalX = -fFrontWheelLat * sinS;
+        const fFrontLocalY = fFrontWheelLat * cosS;
+
+        const rollingDrag = -rollingCoeff * mass * 0.35 * vLong;
+        const aeroDrag = -aeroDragCoeff * vLong * Math.abs(vLong);
+
+        const vLongSign = Math.abs(vLong) > 0.05 ? Math.sign(vLong) : 0;
+        const totalBrakeForce = -vLongSign * (frontBrakeForce + rearBrakeForce);
+        const effectiveDrive = this.handbrakeActive ? driveForce * 0.35 : driveForce;
+
+        let fLocalX = effectiveDrive + totalBrakeForce + fFrontLocalX + rollingDrag + aeroDrag;
+        const fLocalY = fFrontLocalY + fRearLat;
+
+        if (this.brakeInput > 0.05 && !this.reversing && Math.abs(vLong) < 0.8 && effectiveDrive < 10) {
+          fLocalX = -mass * vLong * 8.0;
+        }
+
+        let torqueZ = this.wheelbaseFront * fFrontLocalY - this.wheelbaseRear * fRearLat;
+
+        if (this.throttleInput > 0.4 && Math.abs(this.steerAngle) > 0.15 && (this.wheelSpin > 0.25 || this.handbrakeActive)) {
+          const lsdAssist =
+            Math.sign(this.steerAngle) *
+            this.throttleInput *
+            this.wheelSpin *
+            mass *
+            1.45 *
+            Math.max(0.25, 1.0 - speed / 34);
+          torqueZ += lsdAssist;
+        }
+
+        torqueZ += -inertiaZ * (0.55 + 0.25 * cfg.friction) * this.angularVelocity;
+
+        const aLocalX = fLocalX / mass;
+        const aLocalY = fLocalY / mass;
+        this.longAccel += (aLocalX - this.longAccel) * Math.min(1, 10.0 * dt);
+
+        this.vx += (aLocalX * fx + aLocalY * rx) * dt;
+        this.vy += (aLocalX * fy + aLocalY * ry) * dt;
+        this.angularVelocity += (torqueZ / inertiaZ) * dt;
+
+        const maxOmega = 5.5;
+        if (this.angularVelocity > maxOmega) this.angularVelocity = maxOmega;
+        if (this.angularVelocity < -maxOmega) this.angularVelocity = -maxOmega;
+
+        const newSpeed = Math.hypot(this.vx, this.vy);
+        if (newSpeed < 0.12 && this.throttleInput < 0.05 && (!this.reversing || this.brakeInput < 0.05)) {
+          this.vx *= Math.max(0, 1 - 12 * dt);
+          this.vy *= Math.max(0, 1 - 12 * dt);
+          this.angularVelocity *= Math.max(0, 1 - 14 * dt);
+          if (newSpeed < 0.025) {
+            this.vx = 0;
+            this.vy = 0;
+            this.angularVelocity = 0;
+          }
+        }
+
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.angle += this.angularVelocity * dt;
+        if (this.angle > Math.PI) this.angle -= Math.PI * 2;
+        if (this.angle < -Math.PI) this.angle += Math.PI * 2;
+
+        const postCos = Math.cos(this.angle);
+        const postSin = Math.sin(this.angle);
+        const postVLong = this.vx * postCos + this.vy * postSin;
+        const postVLat = this.vx * (-postSin) + this.vy * postCos;
+        const postSpeed = Math.hypot(this.vx, this.vy);
+
+        this.vLong = postVLong;
+        this.vLat = postVLat;
+        this.speed = postSpeed;
+
+        if (postSpeed > 1.0) {
+          const slipRad = Math.atan2(postVLat, Math.abs(postVLong) + 0.15);
+          this.signedDriftAngleRad = slipRad;
+          this.driftAngleDeg = Math.min(90, Math.abs(slipRad) * (180 / Math.PI));
+        } else {
+          this.signedDriftAngleRad = 0;
+          this.driftAngleDeg = 0;
+        }
+
+        const rearLatSpeed = Math.abs(postVLat - this.angularVelocity * this.wheelbaseRear);
+        const handbrakeSlide = this.handbrakeActive && postSpeed > 2.2 ? Math.min(1, postSpeed / 12) : 0;
+        const lateralSlide = Math.max(0, (rearLatSpeed - 1.4) / 9.5);
+        const spinSmoke = this.wheelSpin > 0.35 && this.throttleInput > 0.5 && postSpeed > 1.2
+          ? (this.wheelSpin - 0.35) * 1.15
+          : 0;
+        const rawRearSlip = Math.min(1, Math.max(handbrakeSlide * 0.9, lateralSlide, spinSmoke));
+        this.rearSlipIntensity += (rawRearSlip - this.rearSlipIntensity) * Math.min(1, 14 * dt);
+
+        const frontSlide = Math.max(0, (Math.abs(vFrontWheelLat) - 3.6) / 10.0);
+        this.frontSlipIntensity = Math.min(1, frontSlide);
+      }
+
+      getWheelWorldPositions() {
+        const cosA = Math.cos(this.angle);
+        const sinA = Math.sin(this.angle);
+        const rx = -sinA;
+        const ry = cosA;
+
+        return {
+          frontLeft:  { x: this.x + cosA * this.wheelbaseFront - rx * this.halfTrack, y: this.y + sinA * this.wheelbaseFront - ry * this.halfTrack },
+          frontRight: { x: this.x + cosA * this.wheelbaseFront + rx * this.halfTrack, y: this.y + sinA * this.wheelbaseFront + ry * this.halfTrack },
+          rearLeft:   { x: this.x - cosA * this.wheelbaseRear - rx * this.halfTrack,  y: this.y - sinA * this.wheelbaseRear - ry * this.halfTrack },
+          rearRight:  { x: this.x - cosA * this.wheelbaseRear + rx * this.halfTrack,  y: this.y - sinA * this.wheelbaseRear + ry * this.halfTrack }
+        };
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 4. UNIFIED ARENA (SUPPORTS FREE-DRIFT MODE & WOODEN CRATES MODE)
+     * =========================================================================
+     */
+    class Arena {
+      constructor() {
+        this.width = 196;
+        this.height = 140;
+        this.halfW = this.width / 2;
+        this.halfH = this.height / 2;
+
+        this.spawnX = 0;
+        this.spawnY = 26;
+        this.spawnAngle = 0;
+
+        this.mode = ARENA_MODES.FREE;
+        this.cones = [];
+        this.crates = [];
+        this.smashedCount = 0;
+        this.totalCrates = 0;
+        this.respawnTimer = 0;
+
+        this.asphaltPattern = this._createAsphaltTile();
+        this.setMode(ARENA_MODES.FREE);
+      }
+
+      _createAsphaltTile() {
+        const tile = document.createElement("canvas");
+        tile.width = 256;
+        tile.height = 256;
+        const ctx = tile.getContext("2d");
+
+        ctx.fillStyle = BRAND.asphalt;
+        ctx.fillRect(0, 0, 256, 256);
+
+        let seed = 1337;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+
+        for (let i = 0; i < 2400; i++) {
+          const x = rand() * 256;
+          const y = rand() * 256;
+          const bright = rand() > 0.5 ? 245 : 8;
+          const alpha = 0.013 + rand() * 0.022;
+          ctx.fillStyle = `rgba(${bright},${bright + (bright > 100 ? 6 : 2)},${bright},${alpha})`;
+          ctx.fillRect(x, y, 1.5, 1.5);
+        }
+
+        ctx.strokeStyle = "rgba(72, 135, 43, 0.045)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, 128);
+        ctx.lineTo(256, 128);
+        ctx.moveTo(128, 0);
+        ctx.lineTo(128, 256);
+        ctx.stroke();
+
+        return tile;
+      }
+
+      setMode(mode) {
+        this.mode = mode === ARENA_MODES.CRATES ? ARENA_MODES.CRATES : ARENA_MODES.FREE;
+        this._buildCones();
+        if (this.mode === ARENA_MODES.CRATES) {
+          this._buildCrates();
+        } else {
+          this.crates = [];
+          this.totalCrates = 0;
+          this.smashedCount = 0;
+          this.respawnTimer = 0;
+        }
+      }
+
+      _buildCones() {
+        this.cones = [];
+        const addCone = (x, y) => {
+          this.cones.push({ homeX: x, homeY: y, x, y, vx: 0, vy: 0 });
+        };
+
+        if (this.mode === ARENA_MODES.FREE) {
+          // Open, unobstructed sweeping layout
+          addCone(-24, -18);
+          addCone(24, -18);
+          addCone(-64, 14);
+          addCone(-64, -3);
+          addCone(-64, 31);
+          addCone(-81, 14);
+          addCone(-47, 14);
+          for (const [x, y] of [[64, -30], [72, -12], [72, 10], [64, 28]]) addCone(x, y);
+          for (let x = -36; x <= 36; x += 24) addCone(x, 48);
+        } else {
+          // Minimal corner & center markers to leave space for wooden crates
+          addCone(-24, -18);
+          addCone(24, -18);
+          addCone(-64, 14);
+          addCone(-86, -58);
+          addCone(86, -58);
+          addCone(-86, 58);
+          addCone(86, 58);
+        }
+      }
+
+      _buildCrates() {
+        this.crates = [];
+        let idx = 0;
+        const addCrate = (x, y, angle = 0) => {
+          idx++;
+          this.crates.push({
+            homeX: x,
+            homeY: y,
+            homeAngle: angle,
+            x,
+            y,
+            vx: 0,
+            vy: 0,
+            angle,
+            angularVel: 0,
+            size: 1.42,
+            radius: 0.80,
+            hp: 1.0,
+            intact: true,
+            stamped: idx % 3 === 0,
+            hitCooldown: 0
+          });
+        };
+
+        // 1. Launch Warmup Clusters straight ahead
+        addCrate(20, 26.0, 0.06);
+        addCrate(22.2, 24.8, -0.10);
+        addCrate(22.2, 27.3, 0.14);
+        addCrate(34, 24.5, 0.0);
+        addCrate(35.8, 26.2, 0.18);
+        addCrate(34, 27.9, -0.08);
+
+        // 2. East Hairpin Outer Drift Clipping Wall (14 crates)
+        for (let i = 0; i < 14; i++) {
+          const t = -0.38 + (i / 13) * 0.76;
+          const a = t * Math.PI;
+          const r = 29.2;
+          addCrate(46 + Math.cos(a) * r, -1 + Math.sin(a) * r, a + Math.PI * 0.5);
+        }
+
+        // 3. West Donut Pad Outer Crate Ring (12 crates)
+        for (let i = 0; i < 12; i++) {
+          const a = (i / 12) * Math.PI * 2;
+          addCrate(-64 + Math.cos(a) * 15.8, 14 + Math.sin(a) * 15.8, a);
+        }
+
+        // 4. Figure-8 Twin Islands Crate Rings (12 crates)
+        for (const fx of [-24, 24]) {
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2 + 0.25;
+            addCrate(fx + Math.cos(a) * 6.2, -18 + Math.sin(a) * 6.2, a);
+          }
+        }
+
+        // 5. South Slalom Drift Pyramids (12 crates)
+        for (const sx of [-39, -13, 13, 39]) {
+          addCrate(sx, 47.0, 0.05);
+          addCrate(sx - 1.55, 48.6, -0.08);
+          addCrate(sx + 1.55, 48.6, 0.12);
+        }
+
+        // 6. North High-Speed Sweeper Stacks (12 crates)
+        for (const nx of [-44, 0, 44]) {
+          addCrate(nx - 0.85, -49.5, 0.04);
+          addCrate(nx + 0.85, -49.5, -0.05);
+          addCrate(nx - 0.85, -47.8, -0.06);
+          addCrate(nx + 0.85, -47.8, 0.08);
+        }
+
+        this.totalCrates = this.crates.length;
+        this.smashedCount = 0;
+        this.respawnTimer = 0;
+      }
+
+      resetAll() {
+        for (let i = 0; i < this.cones.length; i++) {
+          const c = this.cones[i];
+          c.x = c.homeX;
+          c.y = c.homeY;
+          c.vx = 0;
+          c.vy = 0;
+        }
+        if (this.mode === ARENA_MODES.CRATES) {
+          this.resetCrates();
+        }
+      }
+
+      resetCrates() {
+        for (let i = 0; i < this.crates.length; i++) {
+          const cr = this.crates[i];
+          cr.x = cr.homeX;
+          cr.y = cr.homeY;
+          cr.vx = 0;
+          cr.vy = 0;
+          cr.angle = cr.homeAngle;
+          cr.angularVel = 0;
+          cr.hp = 1.0;
+          cr.intact = true;
+          cr.hitCooldown = 0;
+        }
+        this.smashedCount = 0;
+        this.respawnTimer = 0;
+      }
+
+      isOutOfBounds(car) {
+        const margin = 1.0;
+        return (
+          car.x < -this.halfW + margin ||
+          car.x > this.halfW - margin ||
+          car.y < -this.halfH + margin ||
+          car.y > this.halfH - margin
+        );
+      }
+
+      updateCones(dt, car) {
+        const hitRadius = 1.65;
+        const hitRadiusSq = hitRadius * hitRadius;
+
+        for (let i = 0; i < this.cones.length; i++) {
+          const c = this.cones[i];
+          const dx = c.x - car.x;
+          const dy = c.y - car.y;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < hitRadiusSq && distSq > 0.0001) {
+            const dist = Math.sqrt(distSq);
+            const nx = dx / dist;
+            const ny = dy / dist;
+            c.x += nx * (hitRadius - dist);
+            c.y += ny * (hitRadius - dist);
+            c.vx = car.vx * 1.15 + nx * (4.5 + car.speed * 0.35);
+            c.vy = car.vy * 1.15 + ny * (4.5 + car.speed * 0.35);
+          }
+
+          if (Math.abs(c.vx) > 0.01 || Math.abs(c.vy) > 0.01) {
+            c.x += c.vx * dt;
+            c.y += c.vy * dt;
+            const drag = Math.exp(-5.5 * dt);
+            c.vx *= drag;
+            c.vy *= drag;
+
+            const limX = this.halfW - 1.5;
+            const limY = this.halfH - 1.5;
+            if (c.x < -limX) { c.x = -limX; c.vx *= -0.4; }
+            if (c.x > limX)  { c.x = limX;  c.vx *= -0.4; }
+            if (c.y < -limY) { c.y = -limY; c.vy *= -0.4; }
+            if (c.y > limY)  { c.y = limY;  c.vy *= -0.4; }
+          }
+        }
+      }
+
+      updateCrates(dt, car, effects, camera, scoring, onToast) {
+        if (this.mode !== ARENA_MODES.CRATES || this.crates.length === 0) return;
+
+        if (this.respawnTimer > 0) {
+          this.respawnTimer -= dt;
+          if (this.respawnTimer <= 0) {
+            this.resetCrates();
+            if (onToast) onToast("NOVAS CAIXAS POSICIONADAS!");
+          }
+        }
+
+        const cosA = Math.cos(car.angle);
+        const sinA = Math.sin(car.angle);
+
+        const carCircles = [
+          { x: car.x + cosA * 1.38, y: car.y + sinA * 1.38, r: 1.06, lever: 1.38 },
+          { x: car.x,               y: car.y,               r: 1.08, lever: 0.0  },
+          { x: car.x - cosA * 1.38, y: car.y - sinA * 1.38, r: 1.06, lever: -1.38 }
+        ];
+
+        const limX = this.halfW - 1.2;
+        const limY = this.halfH - 1.2;
+        const linDrag = Math.exp(-3.4 * dt);
+        const angDrag = Math.exp(-4.2 * dt);
+
+        for (let i = 0; i < this.crates.length; i++) {
+          const cr = this.crates[i];
+          if (!cr.intact) continue;
+
+          if (cr.hitCooldown > 0) cr.hitCooldown -= dt;
+
+          for (let cIdx = 0; cIdx < 3; cIdx++) {
+            const cc = carCircles[cIdx];
+            const dx = cr.x - cc.x;
+            const dy = cr.y - cc.y;
+            const minDist = cc.r + cr.radius;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq < minDist * minDist && distSq > 0.00001) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = minDist - dist;
+
+              const rx = -sinA;
+              const ry = cosA;
+              const ptVx = car.vx + rx * (car.angularVelocity * cc.lever);
+              const ptVy = car.vy + ry * (car.angularVelocity * cc.lever);
+
+              const relVx = ptVx - cr.vx;
+              const relVy = ptVy - cr.vy;
+              const relSpeed = Math.hypot(relVx, relVy);
+              const impactIntoCrate = Math.max(0, relVx * nx + relVy * ny);
+
+              const isDriftingHit = car.driftAngleDeg >= 12 && car.speed >= 4.2;
+              const shouldShatter =
+                relSpeed >= 7.2 ||
+                (isDriftingHit && relSpeed >= 4.8) ||
+                (cr.hp <= 0.45 && relSpeed >= 2.8);
+
+              if (shouldShatter) {
+                cr.intact = false;
+                this.smashedCount++;
+
+                car.vx *= 0.975;
+                car.vy *= 0.975;
+
+                effects.spawnWoodDebris(cr.x, cr.y, ptVx, ptVy, nx, ny);
+                camera.addShake(Math.min(0.42, 0.16 + relSpeed * 0.012));
+
+                const baseBonus = isDriftingHit ? 250 : 120;
+                const awarded = scoring.addCrateBonus(baseBonus, isDriftingHit);
+                effects.spawnPopup(
+                  cr.x,
+                  cr.y - 0.6,
+                  isDriftingHit ? `+${awarded} DRIFT!` : `+${awarded}`,
+                  isDriftingHit ? "#66b83f" : "#f0c086"
+                );
+
+                if (this.smashedCount >= this.totalCrates) {
+                  this.respawnTimer = 2.2;
+                  if (onToast) onToast("TODAS AS CAIXAS DESTRUÍDAS! REPONDO...");
+                }
+                break;
+              } else {
+                cr.x += nx * overlap;
+                cr.y += ny * overlap;
+
+                const pushSpeed = Math.max(2.6, impactIntoCrate * 1.25 + relSpeed * 0.55);
+                cr.vx = ptVx * 0.72 + nx * pushSpeed;
+                cr.vy = ptVy * 0.72 + ny * pushSpeed;
+
+                const tangent = -ny * relVx + nx * relVy;
+                cr.angularVel += (tangent * 1.15 + (Math.random() - 0.5) * 3.5);
+
+                if (cr.hitCooldown <= 0) {
+                  cr.hp -= 0.45;
+                  cr.hitCooldown = 0.18;
+                  effects.spawnWoodSplinterPuff(cr.x, cr.y, nx, ny);
+                  camera.addShake(0.09);
+                }
+
+                car.vx *= 0.96;
+                car.vy *= 0.96;
+              }
+            }
+          }
+
+          if (!cr.intact) continue;
+
+          if (Math.abs(cr.vx) > 0.02 || Math.abs(cr.vy) > 0.02 || Math.abs(cr.angularVel) > 0.02) {
+            cr.x += cr.vx * dt;
+            cr.y += cr.vy * dt;
+            cr.angle += cr.angularVel * dt;
+            cr.vx *= linDrag;
+            cr.vy *= linDrag;
+            cr.angularVel *= angDrag;
+
+            if (cr.x < -limX) { cr.x = -limX; cr.vx *= -0.45; }
+            if (cr.x > limX)  { cr.x = limX;  cr.vx *= -0.45; }
+            if (cr.y < -limY) { cr.y = -limY; cr.vy *= -0.45; }
+            if (cr.y > limY)  { cr.y = limY;  cr.vy *= -0.45; }
+          }
+        }
+
+        // Crate-to-crate domino collisions
+        const n = this.crates.length;
+        for (let i = 0; i < n; i++) {
+          const a = this.crates[i];
+          if (!a.intact) continue;
+          const aMoving = (a.vx * a.vx + a.vy * a.vy) > 0.04;
+
+          for (let j = i + 1; j < n; j++) {
+            const b = this.crates[j];
+            if (!b.intact) continue;
+            if (!aMoving && (b.vx * b.vx + b.vy * b.vy) <= 0.04) continue;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minD = a.radius + b.radius - 0.06;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq < minD * minD && distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const sep = (minD - dist) * 0.5;
+              a.x -= nx * sep;
+              a.y -= ny * sep;
+              b.x += nx * sep;
+              b.y += ny * sep;
+
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const vn = rvx * nx + rvy * ny;
+              if (vn < 0) {
+                const jImp = -0.78 * vn;
+                a.vx -= jImp * nx;
+                a.vy -= jImp * ny;
+                b.vx += jImp * nx;
+                b.vy += jImp * ny;
+                a.angularVel += (Math.random() - 0.5) * Math.min(4, Math.abs(vn));
+                b.angularVel += (Math.random() - 0.5) * Math.min(4, Math.abs(vn));
+              }
+            }
+          }
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. EFFECTS SYSTEM (SKID MARKS + TIRE SMOKE + WOODEN DEBRIS + POPUPS)
+     * =========================================================================
+     */
+    class EffectsSystem {
+      constructor(config) {
+        this.config = config;
+
+        this.maxSkids = 1800;
+        this.skids = new Array(this.maxSkids);
+        for (let i = 0; i < this.maxSkids; i++) {
+          this.skids[i] = { active: false, x1: 0, y1: 0, x2: 0, y2: 0, alpha: 0, width: 0.28, age: 0, maxAge: 20 };
+        }
+        this.skidCursor = 0;
+        this.prevWheels = { rl: null, rr: null, fl: null, fr: null };
+
+        this.maxSmoke = 260;
+        this.smoke = new Array(this.maxSmoke);
+        for (let i = 0; i < this.maxSmoke; i++) {
+          this.smoke[i] = { active: false, x: 0, y: 0, vx: 0, vy: 0, radius: 0.3, growth: 1.4, alpha: 0, age: 0, maxAge: 1.2, tint: "smoke" };
+        }
+        this.smokeCursor = 0;
+        this.smokeAccum = 0;
+
+        this.maxDebris = 240;
+        this.debris = new Array(this.maxDebris);
+        for (let i = 0; i < this.maxDebris; i++) {
+          this.debris[i] = {
+            active: false,
+            x: 0, y: 0, vx: 0, vy: 0,
+            angle: 0, angVel: 0,
+            len: 0.6, wid: 0.16,
+            color: "#b47b44",
+            age: 0, maxAge: 2.2
+          };
+        }
+        this.debrisCursor = 0;
+
+        this.maxPopups = 24;
+        this.popups = new Array(this.maxPopups);
+        for (let i = 0; i < this.maxPopups; i++) {
+          this.popups[i] = { active: false, x: 0, y: 0, text: "", color: "#66b83f", age: 0, maxAge: 0.95 };
+        }
+        this.popupCursor = 0;
+      }
+
+      resetAll() {
+        for (let i = 0; i < this.maxSkids; i++) this.skids[i].active = false;
+        for (let i = 0; i < this.maxSmoke; i++) this.smoke[i].active = false;
+        for (let i = 0; i < this.maxDebris; i++) this.debris[i].active = false;
+        for (let i = 0; i < this.maxPopups; i++) this.popups[i].active = false;
+        this.clearWheelTrails();
+      }
+
+      clearWheelTrails() {
+        this.prevWheels.rl = null;
+        this.prevWheels.rr = null;
+        this.prevWheels.fl = null;
+        this.prevWheels.fr = null;
+      }
+
+      spawnPopup(x, y, text, color) {
+        const p = this.popups[this.popupCursor];
+        p.active = true;
+        p.x = x;
+        p.y = y;
+        p.text = text;
+        p.color = color || "#66b83f";
+        p.age = 0;
+        p.maxAge = 0.95;
+        this.popupCursor = (this.popupCursor + 1) % this.maxPopups;
+      }
+
+      spawnWoodSplinterPuff(x, y, nx, ny) {
+        const tones = ["#c98f54", "#a96f3a", "#7c4e24"];
+        for (let i = 0; i < 4; i++) {
+          const d = this.debris[this.debrisCursor];
+          d.active = true;
+          d.x = x + (Math.random() - 0.5) * 0.5;
+          d.y = y + (Math.random() - 0.5) * 0.5;
+          d.vx = nx * (2 + Math.random() * 4) + (Math.random() - 0.5) * 3.5;
+          d.vy = ny * (2 + Math.random() * 4) + (Math.random() - 0.5) * 3.5;
+          d.angle = Math.random() * Math.PI * 2;
+          d.angVel = (Math.random() - 0.5) * 14;
+          d.len = 0.25 + Math.random() * 0.35;
+          d.wid = 0.08 + Math.random() * 0.06;
+          d.color = tones[i % tones.length];
+          d.age = 0;
+          d.maxAge = 1.2 + Math.random() * 0.7;
+          this.debrisCursor = (this.debrisCursor + 1) % this.maxDebris;
+        }
+      }
+
+      spawnWoodDebris(x, y, carVx, carVy, nx, ny) {
+        const tones = ["#d49b5a", "#b47b44", "#98612f", "#73461f", "#48872B"];
+        const count = 11;
+        for (let i = 0; i < count; i++) {
+          const d = this.debris[this.debrisCursor];
+          const spreadAngle = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.2;
+          const burst = 3.5 + Math.random() * 9.0;
+
+          d.active = true;
+          d.x = x + (Math.random() - 0.5) * 0.8;
+          d.y = y + (Math.random() - 0.5) * 0.8;
+          d.vx = carVx * 0.55 + Math.cos(spreadAngle) * burst;
+          d.vy = carVy * 0.55 + Math.sin(spreadAngle) * burst;
+          d.angle = Math.random() * Math.PI * 2;
+          d.angVel = (Math.random() - 0.5) * 18;
+          d.len = 0.42 + Math.random() * 0.65;
+          d.wid = 0.11 + Math.random() * 0.11;
+          d.color = i === 0 ? tones[4] : tones[i % 4];
+          d.age = 0;
+          d.maxAge = 1.9 + Math.random() * 1.4;
+          this.debrisCursor = (this.debrisCursor + 1) % this.maxDebris;
+        }
+
+        for (let j = 0; j < 3; j++) {
+          const p = this.smoke[this.smokeCursor];
+          p.active = true;
+          p.x = x + (Math.random() - 0.5) * 0.5;
+          p.y = y + (Math.random() - 0.5) * 0.5;
+          p.vx = carVx * 0.2 + (Math.random() - 0.5) * 2.4;
+          p.vy = carVy * 0.2 + (Math.random() - 0.5) * 2.4;
+          p.radius = 0.42 + Math.random() * 0.22;
+          p.growth = 2.0 + Math.random() * 0.8;
+          p.alpha = 0.34;
+          p.age = 0;
+          p.maxAge = 0.65 + Math.random() * 0.35;
+          p.tint = "dust";
+          this.smokeCursor = (this.smokeCursor + 1) % this.maxSmoke;
+        }
+      }
+
+      _addSkid(x1, y1, x2, y2, alpha, width) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        if (dx * dx + dy * dy > 4.0) return;
+        const seg = this.skids[this.skidCursor];
+        seg.active = true;
+        seg.x1 = x1;
+        seg.y1 = y1;
+        seg.x2 = x2;
+        seg.y2 = y2;
+        seg.alpha = alpha;
+        seg.width = width;
+        seg.age = 0;
+        seg.maxAge = 20.0;
+        this.skidCursor = (this.skidCursor + 1) % this.maxSkids;
+      }
+
+      _spawnSmoke(x, y, vx, vy, intensity) {
+        const p = this.smoke[this.smokeCursor];
+        p.active = true;
+        p.x = x + (Math.random() - 0.5) * 0.24;
+        p.y = y + (Math.random() - 0.5) * 0.24;
+        p.vx = vx * 0.16 + (Math.random() - 0.5) * 1.4;
+        p.vy = vy * 0.16 + (Math.random() - 0.5) * 1.4;
+        p.radius = 0.24 + Math.random() * 0.18;
+        p.growth = 1.25 + intensity * 1.2 + Math.random() * 0.45;
+        p.alpha = Math.min(0.46, (0.14 + intensity * 0.28) * Math.min(1.4, this.config.values.smokeIntensity));
+        p.age = 0;
+        p.maxAge = 0.75 + intensity * 0.75 + Math.random() * 0.35;
+        p.tint = "smoke";
+        this.smokeCursor = (this.smokeCursor + 1) % this.maxSmoke;
+      }
+
+      update(dt, car) {
+        const wheels = car.getWheelWorldPositions();
+        const rearSlip = car.rearSlipIntensity;
+        const frontSlip = car.frontSlipIntensity;
+        const smokeMult = this.config.values.smokeIntensity;
+
+        if (rearSlip > 0.14 && car.speed > 1.2) {
+          const markAlpha = Math.min(0.70, 0.18 + rearSlip * 0.54);
+          if (this.prevWheels.rl) this._addSkid(this.prevWheels.rl.x, this.prevWheels.rl.y, wheels.rearLeft.x, wheels.rearLeft.y, markAlpha, 0.30);
+          if (this.prevWheels.rr) this._addSkid(this.prevWheels.rr.x, this.prevWheels.rr.y, wheels.rearRight.x, wheels.rearRight.y, markAlpha, 0.30);
+          this.prevWheels.rl = wheels.rearLeft;
+          this.prevWheels.rr = wheels.rearRight;
+        } else {
+          this.prevWheels.rl = null;
+          this.prevWheels.rr = null;
+        }
+
+        if (frontSlip > 0.32 && car.speed > 3.5) {
+          const fAlpha = Math.min(0.32, frontSlip * 0.30);
+          if (this.prevWheels.fl) this._addSkid(this.prevWheels.fl.x, this.prevWheels.fl.y, wheels.frontLeft.x, wheels.frontLeft.y, fAlpha, 0.22);
+          if (this.prevWheels.fr) this._addSkid(this.prevWheels.fr.x, this.prevWheels.fr.y, wheels.frontRight.x, wheels.frontRight.y, fAlpha, 0.22);
+          this.prevWheels.fl = wheels.frontLeft;
+          this.prevWheels.fr = wheels.frontRight;
+        } else {
+          this.prevWheels.fl = null;
+          this.prevWheels.fr = null;
+        }
+
+        if (rearSlip > 0.16 && car.speed > 1.2 && smokeMult > 0.01) {
+          const spawnRate = (18 + rearSlip * 72) * smokeMult;
+          this.smokeAccum += spawnRate * dt;
+          while (this.smokeAccum >= 1) {
+            this.smokeAccum -= 1;
+            this._spawnSmoke(wheels.rearLeft.x, wheels.rearLeft.y, car.vx, car.vy, rearSlip);
+            this._spawnSmoke(wheels.rearRight.x, wheels.rearRight.y, car.vx, car.vy, rearSlip);
+          }
+        } else {
+          this.smokeAccum = 0;
+        }
+
+        for (let i = 0; i < this.maxSkids; i++) {
+          const s = this.skids[i];
+          if (!s.active) continue;
+          s.age += dt;
+          if (s.age >= s.maxAge) s.active = false;
+        }
+
+        const smokeDrag = Math.exp(-2.6 * dt);
+        for (let i = 0; i < this.maxSmoke; i++) {
+          const p = this.smoke[i];
+          if (!p.active) continue;
+          p.age += dt;
+          if (p.age >= p.maxAge) {
+            p.active = false;
+            continue;
+          }
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vx *= smokeDrag;
+          p.vy *= smokeDrag;
+          p.radius += p.growth * dt;
+        }
+
+        const debrisDrag = Math.exp(-3.1 * dt);
+        for (let i = 0; i < this.maxDebris; i++) {
+          const d = this.debris[i];
+          if (!d.active) continue;
+          d.age += dt;
+          if (d.age >= d.maxAge) {
+            d.active = false;
+            continue;
+          }
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+          d.angle += d.angVel * dt;
+          d.vx *= debrisDrag;
+          d.vy *= debrisDrag;
+          d.angVel *= debrisDrag;
+        }
+
+        for (let i = 0; i < this.maxPopups; i++) {
+          const pop = this.popups[i];
+          if (!pop.active) continue;
+          pop.age += dt;
+          pop.y -= 2.2 * dt;
+          if (pop.age >= pop.maxAge) pop.active = false;
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 6. SMOOTH CAMERA WITH IMPACT MICRO-SHAKE
+     * =========================================================================
+     */
+    class Camera {
+      constructor(x, y) {
+        this.x = x;
+        this.y = y;
+        this.zoom = 1.0;
+        this.shake = 0;
+        this.shakeX = 0;
+        this.shakeY = 0;
+      }
+
+      snapTo(x, y) {
+        this.x = x;
+        this.y = y;
+        this.zoom = 1.0;
+        this.shake = 0;
+        this.shakeX = 0;
+        this.shakeY = 0;
+      }
+
+      addShake(amount) {
+        this.shake = Math.min(0.55, this.shake + amount);
+      }
+
+      update(dt, car) {
+        const lookAhead = 0.24;
+        const targetX = car.x + car.vx * lookAhead;
+        const targetY = car.y + car.vy * lookAhead;
+
+        const posLerp = 1 - Math.exp(-6.2 * dt);
+        this.x += (targetX - this.x) * posLerp;
+        this.y += (targetY - this.y) * posLerp;
+
+        const speedRatio = Math.min(1, car.speed / 44);
+        const targetZoom = 1.04 - speedRatio * 0.20;
+        const zoomLerp = 1 - Math.exp(-3.2 * dt);
+        this.zoom += (targetZoom - this.zoom) * zoomLerp;
+
+        if (this.shake > 0.005) {
+          this.shakeX = (Math.random() - 0.5) * 2 * this.shake;
+          this.shakeY = (Math.random() - 0.5) * 2 * this.shake;
+          this.shake *= Math.exp(-13.0 * dt);
+        } else {
+          this.shake = 0;
+          this.shakeX = 0;
+          this.shakeY = 0;
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 7. PER-MODE DRIFT & CRATE SCORING SYSTEM
+     * =========================================================================
+     */
+    class DriftScoring {
+      constructor() {
+        this.storageKeys = {
+          [ARENA_MODES.FREE]: "dca_drift_free_highscore_v1",
+          [ARENA_MODES.CRATES]: "dca_drift_crates_highscore_v1"
+        };
+        this.mode = ARENA_MODES.FREE;
+        this.totalScore = 0;
+        this.highScore = this._loadHighScore(this.mode);
+
+        this.activeScore = 0;
+        this.driftDuration = 0;
+        this.multiplier = 1.0;
+        this.graceTimer = 0;
+        this.isDrifting = false;
+      }
+
+      setMode(mode) {
+        this.mode = mode;
+        this.totalScore = 0;
+        this.highScore = this._loadHighScore(mode);
+        this.cancelActiveDrift();
+      }
+
+      _loadHighScore(mode) {
+        try {
+          const saved = window.localStorage.getItem(this.storageKeys[mode]);
+          const parsed = parseInt(saved, 10);
+          return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+        } catch (_) {
+          return 0;
+        }
+      }
+
+      _saveHighScore() {
+        try {
+          window.localStorage.setItem(this.storageKeys[this.mode], String(this.highScore));
+        } catch (_) {}
+      }
+
+      cancelActiveDrift() {
+        this.activeScore = 0;
+        this.driftDuration = 0;
+        this.multiplier = 1.0;
+        this.graceTimer = 0;
+        this.isDrifting = false;
+      }
+
+      addCrateBonus(basePoints, isDriftingHit) {
+        if (this.isDrifting || isDriftingHit) {
+          const awarded = Math.round(basePoints * this.multiplier);
+          this.isDrifting = true;
+          this.graceTimer = Math.max(this.graceTimer, 0.95);
+          this.activeScore += awarded;
+          return awarded;
+        }
+        this.totalScore += basePoints;
+        if (this.totalScore > this.highScore) {
+          this.highScore = this.totalScore;
+          this._saveHighScore();
+        }
+        return basePoints;
+      }
+
+      update(dt, car) {
+        const speedKmh = car.speed * 3.6;
+        const angleDeg = car.driftAngleDeg;
+        const qualifying = speedKmh >= 14 && angleDeg >= 11 && angleDeg <= 86 && !car.reversing;
+
+        if (qualifying) {
+          this.isDrifting = true;
+          this.graceTimer = 0.85;
+          this.driftDuration += dt;
+          this.multiplier = Math.min(5.0, 1.0 + Math.floor(this.driftDuration / 1.8) * 0.5);
+
+          const speedFactor = Math.min(2.6, speedKmh / 42);
+          const angleFactor = Math.min(2.2, angleDeg / 26);
+          this.activeScore += 95 * speedFactor * angleFactor * this.multiplier * dt;
+        } else if (this.isDrifting) {
+          this.graceTimer -= dt;
+          if (this.graceTimer <= 0) {
+            this.totalScore += Math.floor(this.activeScore);
+            if (this.totalScore > this.highScore) {
+              this.highScore = this.totalScore;
+              this._saveHighScore();
+            }
+            this.activeScore = 0;
+            this.driftDuration = 0;
+            this.multiplier = 1.0;
+            this.isDrifting = false;
+          }
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 8. CANVAS 2D RENDERER (PRE-RENDERED CRATE SPRITES + VIEWPORT CULLING)
+     * =========================================================================
+     */
+    class Renderer {
+      constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d", { alpha: false });
+        this.width = 0;
+        this.height = 0;
+        this.dpr = 1;
+        this.asphaltCanvasPattern = null;
+
+        this.crateSpritePlain = this._createCrateSprite(false, false);
+        this.crateSpriteStamped = this._createCrateSprite(true, false);
+        this.crateSpriteCracked = this._createCrateSprite(false, true);
+        this.crateSpriteStampedCracked = this._createCrateSprite(true, true);
+
+        this.resize();
+      }
+
+      _createCrateSprite(stamped, cracked) {
+        const px = 96;
+        const c = document.createElement("canvas");
+        c.width = px;
+        c.height = px;
+        const ctx = c.getContext("2d");
+
+        const pad = 6;
+        const s = px - pad * 2;
+        const frame = s * 0.14;
+
+        ctx.translate(px * 0.5, px * 0.5);
+        const h = s * 0.5;
+
+        ctx.fillStyle = "#9c6735";
+        ctx.fillRect(-h, -h, s, s);
+
+        ctx.strokeStyle = "rgba(62, 36, 15, 0.55)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-h + frame, -h * 0.33);
+        ctx.lineTo(h - frame, -h * 0.33);
+        ctx.moveTo(-h + frame, h * 0.33);
+        ctx.lineTo(h - frame, h * 0.33);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#b87f47";
+        ctx.lineWidth = frame * 1.05;
+        ctx.beginPath();
+        ctx.moveTo(-h + frame, -h + frame);
+        ctx.lineTo(h - frame, h - frame);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#6c421c";
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-h + frame, -h + frame);
+        ctx.lineTo(h - frame, h - frame);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#c98f54";
+        ctx.lineWidth = frame;
+        ctx.strokeRect(-h + frame * 0.5, -h + frame * 0.5, s - frame, s - frame);
+
+        ctx.strokeStyle = "#563214";
+        ctx.lineWidth = 3.0;
+        ctx.strokeRect(-h, -h, s, s);
+
+        ctx.fillStyle = "#2b2016";
+        const nailOff = h - frame * 0.52;
+        const nailR = 2.6;
+        ctx.beginPath();
+        ctx.arc(-nailOff, -nailOff, nailR, 0, Math.PI * 2);
+        ctx.arc(nailOff, -nailOff, nailR, 0, Math.PI * 2);
+        ctx.arc(-nailOff, nailOff, nailR, 0, Math.PI * 2);
+        ctx.arc(nailOff, nailOff, nailR, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (stamped) {
+          ctx.fillStyle = "rgba(41, 51, 37, 0.78)";
+          ctx.font = "800 20px Inter, 'Segoe UI', sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("DCA", 0, 1);
+        }
+
+        if (cracked) {
+          ctx.strokeStyle = "#2b1608";
+          ctx.lineWidth = 3.0;
+          ctx.beginPath();
+          ctx.moveTo(-h * 0.5, -h * 0.62);
+          ctx.lineTo(h * 0.08, h * 0.04);
+          ctx.lineTo(h * 0.62, -h * 0.24);
+          ctx.moveTo(h * 0.08, h * 0.04);
+          ctx.lineTo(-h * 0.18, h * 0.66);
+          ctx.stroke();
+        }
+
+        return c;
+      }
+
+      resize() {
+        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.width = window.innerWidth;
+        this.height = window.innerHeight;
+        this.canvas.width = Math.floor(this.width * this.dpr);
+        this.canvas.height = Math.floor(this.height * this.dpr);
+      }
+
+      render(arena, car, effects, camera) {
+        const ctx = this.ctx;
+        const w = this.width;
+        const h = this.height;
+
+        ctx.save();
+        ctx.scale(this.dpr, this.dpr);
+
+        ctx.fillStyle = BRAND.voidBg;
+        ctx.fillRect(0, 0, w, h);
+
+        const scale = PIXELS_PER_METER * camera.zoom;
+        const camX = camera.x + camera.shakeX;
+        const camY = camera.y + camera.shakeY;
+        const viewHalfW = (w * 0.5) / scale + 4;
+        const viewHalfH = (h * 0.5) / scale + 4;
+
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.5);
+        ctx.scale(scale, scale);
+        ctx.translate(-camX, -camY);
+
+        this._drawArena(ctx, arena);
+        this._drawSkidMarks(ctx, effects, camX, camY, viewHalfW, viewHalfH);
+        this._drawDebris(ctx, effects, camX, camY, viewHalfW, viewHalfH);
+        this._drawCones(ctx, arena, camX, camY, viewHalfW, viewHalfH);
+        if (arena.mode === ARENA_MODES.CRATES) {
+          this._drawCrates(ctx, arena, camX, camY, viewHalfW, viewHalfH);
+        }
+        this._drawCar(ctx, car);
+        this._drawSmoke(ctx, effects, camX, camY, viewHalfW, viewHalfH);
+        this._drawPopups(ctx, effects);
+
+        ctx.restore();
+
+        const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.34, w * 0.5, h * 0.5, Math.max(w, h) * 0.74);
+        vig.addColorStop(0, "rgba(0,0,0,0)");
+        vig.addColorStop(1, "rgba(4,7,3,0.48)");
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.restore();
+      }
+
+      _drawFloorBrandWatermark(ctx, cx, cy) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.globalAlpha = 0.13;
+
+        ctx.save();
+        ctx.translate(-15.5, -6.5);
+        ctx.scale(0.24, 0.24);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        ctx.strokeStyle = BRAND.mid;
+        ctx.lineWidth = 7.2;
+        ctx.beginPath();
+        ctx.moveTo(10, 10);
+        ctx.lineTo(10, 38);
+        ctx.lineTo(22, 38);
+        ctx.bezierCurveTo(36, 38, 42, 29, 50, 20);
+        ctx.bezierCurveTo(57, 12, 65, 9, 74, 10);
+        ctx.bezierCurveTo(80, 11, 85, 14, 88, 18);
+        ctx.stroke();
+
+        ctx.strokeStyle = BRAND.primary;
+        ctx.beginPath();
+        ctx.moveTo(10, 10);
+        ctx.lineTo(22, 10);
+        ctx.bezierCurveTo(36, 10, 42, 19, 50, 28);
+        ctx.bezierCurveTo(57, 36, 65, 39, 74, 38);
+        ctx.bezierCurveTo(85, 37, 92, 27, 101, 11);
+        ctx.lineTo(118, 38);
+        ctx.stroke();
+
+        ctx.lineWidth = 5.4;
+        ctx.beginPath();
+        ctx.moveTo(97, 29);
+        ctx.lineTo(118, 38);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.font = "700 2.6px Inter, 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = BRAND.bright;
+        ctx.fillText("DATACULTURE ACADEMY", 0, 8.6);
+        ctx.restore();
+      }
+
+      _drawArena(ctx, arena) {
+        const hw = arena.halfW;
+        const hh = arena.halfH;
+
+        ctx.fillStyle = BRAND.dark;
+        ctx.fillRect(-hw - 3.6, -hh - 3.6, arena.width + 7.2, arena.height + 7.2);
+
+        if (!this.asphaltCanvasPattern && arena.asphaltPattern) {
+          this.asphaltCanvasPattern = ctx.createPattern(arena.asphaltPattern, "repeat");
+        }
+        ctx.save();
+        ctx.fillStyle = BRAND.asphalt;
+        ctx.fillRect(-hw, -hh, arena.width, arena.height);
+        if (this.asphaltCanvasPattern) {
+          ctx.scale(1 / PIXELS_PER_METER, 1 / PIXELS_PER_METER);
+          ctx.fillStyle = this.asphaltCanvasPattern;
+          ctx.fillRect(-hw * PIXELS_PER_METER, -hh * PIXELS_PER_METER, arena.width * PIXELS_PER_METER, arena.height * PIXELS_PER_METER);
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = "rgba(72, 135, 43, 0.065)";
+        ctx.lineWidth = 0.08;
+        ctx.beginPath();
+        const gridStep = 10;
+        for (let x = -Math.floor(hw / gridStep) * gridStep; x <= hw; x += gridStep) {
+          ctx.moveTo(x, -hh);
+          ctx.lineTo(x, hh);
+        }
+        for (let y = -Math.floor(hh / gridStep) * gridStep; y <= hh; y += gridStep) {
+          ctx.moveTo(-hw, y);
+          ctx.lineTo(hw, y);
+        }
+        ctx.stroke();
+
+        this._drawFloorBrandWatermark(ctx, 0, 6);
+
+        ctx.save();
+        ctx.strokeStyle = "rgba(235, 245, 232, 0.14)";
+        ctx.lineWidth = 0.22;
+        ctx.setLineDash([2.2, 1.8]);
+        this._roundedRectPath(ctx, -82, -54, 164, 108, 36);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = "rgba(72, 135, 43, 0.34)";
+        ctx.lineWidth = 0.25;
+        ctx.beginPath();
+        ctx.arc(-24, -18, 17, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(24, -18, 17, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(57, 84, 44, 0.14)";
+        ctx.beginPath();
+        ctx.arc(-24, -18, 4.5, 0, Math.PI * 2);
+        ctx.arc(24, -18, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        const dx = -64;
+        const dy = 14;
+        ctx.strokeStyle = "rgba(102, 184, 63, 0.42)";
+        ctx.lineWidth = 0.26;
+        ctx.beginPath();
+        ctx.arc(dx, dy, 17, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(235, 245, 232, 0.12)";
+        ctx.lineWidth = 0.14;
+        ctx.setLineDash([1.2, 1.2]);
+        ctx.beginPath();
+        ctx.arc(dx, dy, 10.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(dx, dy, 5.0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = arena.mode === ARENA_MODES.CRATES
+          ? "rgba(212, 155, 90, 0.42)"
+          : "rgba(72, 135, 43, 0.55)";
+        ctx.lineWidth = 0.50;
+        ctx.beginPath();
+        ctx.arc(46, -1, 30, -Math.PI * 0.38, Math.PI * 0.38);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(102, 184, 63, 0.48)";
+        ctx.lineWidth = 0.20;
+        ctx.strokeRect(arena.spawnX - 3.6, arena.spawnY - 1.8, 7.2, 3.6);
+
+        ctx.strokeStyle = "rgba(102, 184, 63, 0.34)";
+        ctx.lineWidth = 0.24;
+        ctx.beginPath();
+        ctx.moveTo(arena.spawnX + 6.0, arena.spawnY - 1.2);
+        ctx.lineTo(arena.spawnX + 8.0, arena.spawnY);
+        ctx.lineTo(arena.spawnX + 6.0, arena.spawnY + 1.2);
+        ctx.moveTo(arena.spawnX + 9.2, arena.spawnY - 1.2);
+        ctx.lineTo(arena.spawnX + 11.2, arena.spawnY);
+        ctx.lineTo(arena.spawnX + 9.2, arena.spawnY + 1.2);
+        ctx.stroke();
+
+        ctx.strokeStyle = "rgba(235, 245, 232, 0.10)";
+        ctx.lineWidth = 0.16;
+        ctx.setLineDash([1.5, 1.5]);
+        ctx.beginPath();
+        ctx.moveTo(-48, 48);
+        ctx.lineTo(48, 48);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.strokeStyle = BRAND.primary;
+        ctx.lineWidth = 0.62;
+        ctx.strokeRect(-hw + 0.3, -hh + 0.3, arena.width - 0.6, arena.height - 0.6);
+
+        ctx.strokeStyle = "rgba(243, 247, 241, 0.80)";
+        ctx.lineWidth = 0.62;
+        ctx.setLineDash([3.2, 3.2]);
+        ctx.strokeRect(-hw + 0.3, -hh + 0.3, arena.width - 0.6, arena.height - 0.6);
+        ctx.setLineDash([]);
+
+        ctx.restore();
+      }
+
+      _roundedRectPath(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.lineTo(x + w - r, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+        ctx.lineTo(x + w, y + h - r);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+        ctx.lineTo(x + r, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+        ctx.lineTo(x, y + r);
+        ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.closePath();
+      }
+
+      _drawSkidMarks(ctx, effects, camX, camY, viewHalfW, viewHalfH) {
+        const skids = effects.skids;
+        ctx.lineCap = "round";
+        for (let i = 0; i < skids.length; i++) {
+          const s = skids[i];
+          if (!s.active) continue;
+          if (Math.abs(s.x1 - camX) > viewHalfW || Math.abs(s.y1 - camY) > viewHalfH) continue;
+          const lifeRatio = s.age / s.maxAge;
+          const fade = lifeRatio > 0.6 ? 1 - (lifeRatio - 0.6) / 0.4 : 1;
+          const a = s.alpha * fade;
+          if (a <= 0.01) continue;
+
+          ctx.strokeStyle = `rgba(5, 7, 5, ${a.toFixed(3)})`;
+          ctx.lineWidth = s.width;
+          ctx.beginPath();
+          ctx.moveTo(s.x1, s.y1);
+          ctx.lineTo(s.x2, s.y2);
+          ctx.stroke();
+        }
+      }
+
+      _drawDebris(ctx, effects, camX, camY, viewHalfW, viewHalfH) {
+        const debris = effects.debris;
+        for (let i = 0; i < debris.length; i++) {
+          const d = debris[i];
+          if (!d.active) continue;
+          if (Math.abs(d.x - camX) > viewHalfW || Math.abs(d.y - camY) > viewHalfH) continue;
+          const t = d.age / d.maxAge;
+          const alpha = t > 0.65 ? 1 - (t - 0.65) / 0.35 : 1;
+          if (alpha <= 0.02) continue;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.translate(d.x, d.y);
+          ctx.rotate(d.angle);
+
+          ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+          ctx.fillRect(-d.len * 0.5 + 0.06, -d.wid * 0.5 + 0.07, d.len, d.wid);
+
+          ctx.fillStyle = d.color;
+          ctx.fillRect(-d.len * 0.5, -d.wid * 0.5, d.len, d.wid);
+
+          ctx.strokeStyle = "rgba(50, 28, 12, 0.55)";
+          ctx.lineWidth = 0.025;
+          ctx.strokeRect(-d.len * 0.5, -d.wid * 0.5, d.len, d.wid);
+          ctx.restore();
+        }
+      }
+
+      _drawCrates(ctx, arena, camX, camY, viewHalfW, viewHalfH) {
+        const crates = arena.crates;
+        for (let i = 0; i < crates.length; i++) {
+          const cr = crates[i];
+          if (!cr.intact) continue;
+          if (Math.abs(cr.x - camX) > viewHalfW || Math.abs(cr.y - camY) > viewHalfH) continue;
+
+          const s = cr.size;
+          const h = s * 0.5;
+          const spriteDrawSize = s * (96 / 84);
+          const halfSprite = spriteDrawSize * 0.5;
+          const cracked = cr.hp < 0.8;
+          const sprite = cr.stamped
+            ? (cracked ? this.crateSpriteStampedCracked : this.crateSpriteStamped)
+            : (cracked ? this.crateSpriteCracked : this.crateSpritePlain);
+
+          ctx.save();
+          ctx.translate(cr.x, cr.y);
+          ctx.rotate(cr.angle);
+
+          ctx.fillStyle = "rgba(0, 0, 0, 0.46)";
+          ctx.fillRect(-h + 0.14, -h + 0.17, s, s);
+          ctx.drawImage(sprite, -halfSprite, -halfSprite, spriteDrawSize, spriteDrawSize);
+
+          ctx.restore();
+        }
+      }
+
+      _drawCones(ctx, arena, camX, camY, viewHalfW, viewHalfH) {
+        const cones = arena.cones;
+        for (let i = 0; i < cones.length; i++) {
+          const c = cones[i];
+          if (Math.abs(c.x - camX) > viewHalfW || Math.abs(c.y - camY) > viewHalfH) continue;
+
+          ctx.fillStyle = "rgba(0, 0, 0, 0.44)";
+          ctx.beginPath();
+          ctx.arc(c.x + 0.14, c.y + 0.16, 0.44, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = BRAND.dark;
+          ctx.fillRect(c.x - 0.36, c.y - 0.36, 0.72, 0.72);
+
+          ctx.fillStyle = BRAND.primary;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 0.32, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = "#f3f7f1";
+          ctx.lineWidth = 0.09;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 0.20, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = BRAND.bright;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, 0.09, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      _drawWheel(ctx, x, y, steerAngle) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(steerAngle);
+
+        const tireLen = 0.76;
+        const tireWid = 0.34;
+
+        ctx.fillStyle = "#080908";
+        this._roundedRectPath(ctx, -tireLen / 2, -tireWid / 2, tireLen, tireWid, 0.09);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.18)";
+        ctx.lineWidth = 0.035;
+        ctx.stroke();
+
+        ctx.fillStyle = "rgba(185, 210, 175, 0.28)";
+        ctx.fillRect(-tireLen * 0.26, -tireWid * 0.46, tireLen * 0.52, 0.05);
+        ctx.fillRect(-tireLen * 0.26, tireWid * 0.41, tireLen * 0.52, 0.05);
+
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+        ctx.lineWidth = 0.03;
+        ctx.beginPath();
+        ctx.moveTo(-0.18, -tireWid * 0.42);
+        ctx.lineTo(-0.18, tireWid * 0.42);
+        ctx.moveTo(0.18, -tireWid * 0.42);
+        ctx.lineTo(0.18, tireWid * 0.42);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      _drawCar(ctx, car) {
+        ctx.save();
+        ctx.translate(car.x, car.y);
+        ctx.rotate(car.angle);
+
+        const halfL = car.length * 0.5;
+        const halfW = car.width * 0.5;
+
+        // 1. Headlight projection cones
+        const hlGrad = ctx.createLinearGradient(halfL, 0, halfL + 9.5, 0);
+        hlGrad.addColorStop(0, "rgba(245, 255, 245, 0.25)");
+        hlGrad.addColorStop(0.55, "rgba(235, 250, 238, 0.07)");
+        hlGrad.addColorStop(1, "rgba(235, 250, 238, 0)");
+
+        ctx.fillStyle = hlGrad;
+        ctx.beginPath();
+        ctx.moveTo(halfL - 0.05, -0.74);
+        ctx.lineTo(halfL + 9.5, -2.5);
+        ctx.lineTo(halfL + 9.5, 0.2);
+        ctx.lineTo(halfL - 0.05, -0.36);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(halfL - 0.05, 0.36);
+        ctx.lineTo(halfL + 9.5, -0.2);
+        ctx.lineTo(halfL + 9.5, 2.5);
+        ctx.lineTo(halfL - 0.05, 0.74);
+        ctx.closePath();
+        ctx.fill();
+
+        // 2. Contact ground shadow
+        ctx.fillStyle = "rgba(0, 0, 0, 0.56)";
+        this._roundedRectPath(ctx, -halfL - 0.14, -halfW - 0.04, car.length + 0.34, car.width + 0.24, 0.55);
+        ctx.fill();
+
+        // 3. Four black detailed wheels (front wheels turn with steerAngle)
+        this._drawWheel(ctx, car.wheelbaseFront, -car.halfTrack - 0.10, car.steerAngle);
+        this._drawWheel(ctx, car.wheelbaseFront,  car.halfTrack + 0.10, car.steerAngle);
+        this._drawWheel(ctx, -car.wheelbaseRear, -car.halfTrack - 0.10, 0);
+        this._drawWheel(ctx, -car.wheelbaseRear,  car.halfTrack + 0.10, 0);
+
+        // 4. Metallic Green Sports Car Chassis (#48872B / #39542C / #293325)
+        const bodyGrad = ctx.createLinearGradient(-halfL, -halfW, halfL, halfW);
+        bodyGrad.addColorStop(0, "#293325");
+        bodyGrad.addColorStop(0.28, "#39542C");
+        bodyGrad.addColorStop(0.62, "#48872B");
+        bodyGrad.addColorStop(0.85, "#5ca33a");
+        bodyGrad.addColorStop(1, "#39542C");
+
+        ctx.fillStyle = bodyGrad;
+        this._roundedRectPath(ctx, -halfL, -halfW, car.length, car.width, 0.46);
+        ctx.fill();
+
+        ctx.strokeStyle = "rgba(182, 232, 160, 0.34)";
+        ctx.lineWidth = 0.045;
+        ctx.stroke();
+
+        // Subtle racing center stripe on hood
+        ctx.fillStyle = "rgba(243, 247, 241, 0.16)";
+        ctx.fillRect(0.85, -0.14, halfL - 1.0, 0.28);
+
+        // Hood sculpting lines
+        ctx.strokeStyle = "rgba(18, 28, 15, 0.45)";
+        ctx.lineWidth = 0.045;
+        ctx.beginPath();
+        ctx.moveTo(0.65, -0.52);
+        ctx.lineTo(halfL - 0.28, -0.42);
+        ctx.moveTo(0.65, 0.52);
+        ctx.lineTo(halfL - 0.28, 0.42);
+        ctx.stroke();
+
+        // Dark tinted glass cabin
+        ctx.fillStyle = "#101510";
+        ctx.beginPath();
+        ctx.moveTo(0.72, -0.68);
+        ctx.lineTo(0.92, -0.56);
+        ctx.lineTo(0.92, 0.56);
+        ctx.lineTo(0.72, 0.68);
+        ctx.lineTo(-1.12, 0.64);
+        ctx.lineTo(-1.30, 0.50);
+        ctx.lineTo(-1.30, -0.50);
+        ctx.lineTo(-1.12, -0.64);
+        ctx.closePath();
+        ctx.fill();
+
+        // Clean metallic roof panel (no text on roof)
+        ctx.fillStyle = "#48872B";
+        this._roundedRectPath(ctx, -0.86, -0.54, 1.18, 1.08, 0.16);
+        ctx.fill();
+
+        // Subtle roof light sheen
+        ctx.fillStyle = "rgba(230, 250, 224, 0.08)";
+        this._roundedRectPath(ctx, -0.78, -0.46, 0.98, 0.38, 0.10);
+        ctx.fill();
+
+        // Windshield glint
+        ctx.fillStyle = "rgba(220, 245, 218, 0.18)";
+        ctx.beginPath();
+        ctx.moveTo(0.42, -0.52);
+        ctx.lineTo(0.78, -0.44);
+        ctx.lineTo(0.78, -0.10);
+        ctx.lineTo(0.42, -0.16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Side mirrors
+        ctx.fillStyle = "#39542C";
+        ctx.fillRect(0.32, -halfW - 0.14, 0.22, 0.16);
+        ctx.fillRect(0.32, halfW - 0.02, 0.22, 0.16);
+
+        // Carbon-dark rear aero wing
+        ctx.fillStyle = "#121711";
+        this._roundedRectPath(ctx, -halfL + 0.05, -halfW + 0.06, 0.28, car.width - 0.12, 0.06);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(102, 184, 63, 0.38)";
+        ctx.lineWidth = 0.03;
+        ctx.stroke();
+
+        // 5. White Headlights
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "rgba(255, 255, 255, 0.85)";
+        ctx.shadowBlur = 8;
+        ctx.fillRect(halfL - 0.15, -0.76, 0.14, 0.34);
+        ctx.fillRect(halfL - 0.15, 0.42, 0.14, 0.34);
+        ctx.shadowBlur = 0;
+
+        // 6. Red Taillights
+        const braking = car.brakeLightsOn;
+        if (braking) {
+          const glowL = ctx.createRadialGradient(-halfL - 0.05, -0.58, 0.05, -halfL - 0.2, -0.58, 1.6);
+          glowL.addColorStop(0, "rgba(255, 32, 48, 0.80)");
+          glowL.addColorStop(1, "rgba(255, 20, 35, 0)");
+          ctx.fillStyle = glowL;
+          ctx.beginPath();
+          ctx.arc(-halfL - 0.2, -0.58, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+
+          const glowR = ctx.createRadialGradient(-halfL - 0.05, 0.58, 0.05, -halfL - 0.2, 0.58, 1.6);
+          glowR.addColorStop(0, "rgba(255, 32, 48, 0.80)");
+          glowR.addColorStop(1, "rgba(255, 20, 35, 0)");
+          ctx.fillStyle = glowR;
+          ctx.beginPath();
+          ctx.arc(-halfL - 0.2, 0.58, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = braking ? "#ff2a3c" : "#8f111c";
+        ctx.fillRect(-halfL, -0.78, 0.12, 0.42);
+        ctx.fillRect(-halfL, 0.36, 0.12, 0.42);
+
+        if (car.reversing && car.brakeInput > 0.05) {
+          ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+          ctx.fillRect(-halfL, -0.22, 0.10, 0.44);
+        }
+
+        ctx.restore();
+      }
+
+      _drawSmoke(ctx, effects, camX, camY, viewHalfW, viewHalfH) {
+        const particles = effects.smoke;
+        for (let i = 0; i < particles.length; i++) {
+          const p = particles[i];
+          if (!p.active) continue;
+          if (Math.abs(p.x - camX) > viewHalfW || Math.abs(p.y - camY) > viewHalfH) continue;
+          const t = p.age / p.maxAge;
+          const env = t < 0.14 ? (t / 0.14) : (1 - (t - 0.14) / 0.86);
+          const alpha = p.alpha * env * env;
+          if (alpha <= 0.004) continue;
+
+          const grad = ctx.createRadialGradient(p.x, p.y, p.radius * 0.1, p.x, p.y, p.radius);
+          if (p.tint === "dust") {
+            grad.addColorStop(0, `rgba(218, 178, 128, ${alpha.toFixed(3)})`);
+            grad.addColorStop(0.55, `rgba(182, 142, 95, ${(alpha * 0.45).toFixed(3)})`);
+            grad.addColorStop(1, "rgba(160, 120, 75, 0)");
+          } else {
+            grad.addColorStop(0, `rgba(222, 232, 220, ${alpha.toFixed(3)})`);
+            grad.addColorStop(0.55, `rgba(195, 208, 194, ${(alpha * 0.48).toFixed(3)})`);
+            grad.addColorStop(1, "rgba(180, 192, 178, 0)");
+          }
+
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      _drawPopups(ctx, effects) {
+        const popups = effects.popups;
+        ctx.font = "700 0.85px 'JetBrains Mono', Consolas, monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        for (let i = 0; i < popups.length; i++) {
+          const pop = popups[i];
+          if (!pop.active) continue;
+          const alpha = 1 - pop.age / pop.maxAge;
+          ctx.save();
+          ctx.globalAlpha = Math.max(0, alpha);
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          ctx.fillText(pop.text, pop.x + 0.05, pop.y + 0.05);
+          ctx.fillStyle = pop.color;
+          ctx.fillText(pop.text, pop.x, pop.y);
+          ctx.restore();
+        }
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 9. HUD & TUNING PANEL CONTROLLERS
+     * =========================================================================
+     */
+    class HUDController {
+      constructor(onModeSelect) {
+        this.elSpeed = document.getElementById("speedValue");
+        this.elAngle = document.getElementById("angleValue");
+        this.elScore = document.getElementById("scoreValue");
+        this.elCratesBlock = document.getElementById("cratesScoreBlock");
+        this.elCrates = document.getElementById("cratesValue");
+        this.elHighScore = document.getElementById("highScoreValue");
+        this.elLiveBanner = document.getElementById("liveDriftBanner");
+        this.elLivePoints = document.getElementById("liveDriftPoints");
+        this.elLiveMult = document.getElementById("liveDriftMult");
+        this.elThrottleBar = document.getElementById("throttleBar");
+        this.elThrottlePct = document.getElementById("throttlePct");
+        this.elRearGripBar = document.getElementById("rearGripBar");
+        this.elRearGripPct = document.getElementById("rearGripPct");
+        this.elHandbrake = document.getElementById("handbrakeBadge");
+        this.elPause = document.getElementById("pauseOverlay");
+        this.elToast = document.getElementById("statusToast");
+        this.elModeTag = document.getElementById("modeTag");
+        this.btnModeFree = document.getElementById("btnModeFree");
+        this.btnModeCrates = document.getElementById("btnModeCrates");
+
+        this._toastTimer = null;
+
+        this.btnModeFree.addEventListener("click", () => {
+          if (onModeSelect) onModeSelect(ARENA_MODES.FREE);
+          this.btnModeFree.blur();
+        });
+        this.btnModeCrates.addEventListener("click", () => {
+          if (onModeSelect) onModeSelect(ARENA_MODES.CRATES);
+          this.btnModeCrates.blur();
+        });
+      }
+
+      setModeUI(mode) {
+        const isCrates = mode === ARENA_MODES.CRATES;
+        this.elModeTag.textContent = isCrates ? "Caixas de Madeira" : "Pista Livre";
+        this.elModeTag.classList.toggle("crates-mode", isCrates);
+        this.elCratesBlock.classList.toggle("hidden", !isCrates);
+
+        this.btnModeFree.classList.toggle("active", !isCrates);
+        this.btnModeCrates.classList.toggle("active", isCrates);
+        this.btnModeCrates.classList.toggle("crates-active", isCrates);
+      }
+
+      showToast(message) {
+        this.elToast.textContent = message;
+        this.elToast.classList.add("visible");
+        if (this._toastTimer) clearTimeout(this._toastTimer);
+        this._toastTimer = setTimeout(() => {
+          this.elToast.classList.remove("visible");
+        }, 1900);
+      }
+
+      setPaused(paused) {
+        this.elPause.classList.toggle("visible", paused);
+      }
+
+      update(car, scoring, arena) {
+        const kmh = Math.round(car.speed * 3.6);
+        const deg = Math.round(car.driftAngleDeg);
+
+        this.elSpeed.textContent = String(kmh);
+        this.elAngle.textContent = `${deg}°`;
+        this.elAngle.classList.toggle("drifting", deg >= 12 && deg < 42 && kmh >= 12);
+        this.elAngle.classList.toggle("extreme", deg >= 42 && kmh >= 12);
+
+        this.elScore.textContent = Math.floor(scoring.totalScore).toLocaleString("pt-BR");
+        if (arena.mode === ARENA_MODES.CRATES) {
+          this.elCrates.textContent = `${arena.smashedCount}/${arena.totalCrates}`;
+        }
+        this.elHighScore.textContent = scoring.highScore.toLocaleString("pt-BR");
+
+        const showLive = scoring.isDrifting && scoring.activeScore >= 5;
+        this.elLiveBanner.classList.toggle("active", showLive);
+        if (showLive) {
+          this.elLivePoints.textContent = `+${Math.floor(scoring.activeScore).toLocaleString("pt-BR")}`;
+          this.elLiveMult.textContent = `x${scoring.multiplier.toFixed(1)}`;
+        }
+
+        const throttlePct = Math.round(car.throttleInput * 100);
+        this.elThrottleBar.style.width = `${throttlePct}%`;
+        this.elThrottlePct.textContent = `${throttlePct}%`;
+
+        const gripPct = Math.round(car.rearGripState * 100);
+        this.elRearGripBar.style.width = `${gripPct}%`;
+        this.elRearGripPct.textContent = `${gripPct}%`;
+        if (gripPct > 72) {
+          this.elRearGripBar.style.backgroundColor = "#48872B";
+        } else if (gripPct > 42) {
+          this.elRearGripBar.style.backgroundColor = "#d9a441";
+        } else {
+          this.elRearGripBar.style.backgroundColor = "#e53945";
+        }
+
+        this.elHandbrake.classList.toggle("engaged", car.handbrakeActive);
+      }
+    }
+
+    class TuningPanelController {
+      constructor(config, onResetNotify) {
+        this.config = config;
+        this.onResetNotify = onResetNotify;
+        this.panel = document.getElementById("tuningPanel");
+        this.list = document.getElementById("tuningList");
+        this.toggleBtn = document.getElementById("toggleTuningBtn");
+        this.resetBtn = document.getElementById("resetTuningBtn");
+        this.isOpen = false;
+        this.controls = new Map();
+
+        this._buildSliders();
+
+        this.toggleBtn.addEventListener("click", () => {
+          this.toggle();
+          this.toggleBtn.blur();
+        });
+
+        this.resetBtn.addEventListener("click", () => {
+          this.config.reset();
+          this.syncFromConfig();
+          this.resetBtn.blur();
+          if (this.onResetNotify) this.onResetNotify("FÍSICA RESTAURADA");
+        });
+      }
+
+      _buildSliders() {
+        this.list.innerHTML = "";
+        for (const item of TUNING_SCHEMA) {
+          const row = document.createElement("div");
+          row.className = "tuning-row";
+
+          const top = document.createElement("div");
+          top.className = "tuning-row-top";
+
+          const name = document.createElement("span");
+          name.className = "tuning-name";
+          name.textContent = item.label;
+
+          const val = document.createElement("span");
+          val.className = "tuning-val";
+
+          top.appendChild(name);
+          top.appendChild(val);
+
+          const slider = document.createElement("input");
+          slider.type = "range";
+          slider.className = "tuning-slider";
+          slider.min = String(item.min);
+          slider.max = String(item.max);
+          slider.step = String(item.step);
+
+          const formatValue = (v) => `${Number(v).toFixed(item.decimals)}${item.unit}`;
+
+          slider.addEventListener("input", () => {
+            const num = parseFloat(slider.value);
+            this.config.set(item.key, num);
+            val.textContent = formatValue(num);
+          });
+          slider.addEventListener("change", () => slider.blur());
+
+          row.appendChild(top);
+          row.appendChild(slider);
+          this.list.appendChild(row);
+
+          this.controls.set(item.key, { slider, val, formatValue });
+        }
+        this.syncFromConfig();
+      }
+
+      syncFromConfig() {
+        for (const [key, ctrl] of this.controls.entries()) {
+          const current = this.config.get(key);
+          ctrl.slider.value = String(current);
+          ctrl.val.textContent = ctrl.formatValue(current);
+        }
+      }
+
+      toggle() {
+        this.isOpen = !this.isOpen;
+        this.panel.classList.toggle("open", this.isOpen);
+        this.toggleBtn.classList.toggle("active", this.isOpen);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 10. MAIN GAME ORCHESTRATOR
+     * =========================================================================
+     */
+    class Game {
+      constructor() {
+        this.canvas = document.getElementById("simCanvas");
+        this.config = new PhysicsConfig();
+        this.arena = new Arena();
+        this.car = new CarPhysics(this.config, this.arena.spawnX, this.arena.spawnY, this.arena.spawnAngle);
+        this.effects = new EffectsSystem(this.config);
+        this.camera = new Camera(this.car.x, this.car.y);
+        this.scoring = new DriftScoring();
+        this.renderer = new Renderer(this.canvas);
+        this.hud = new HUDController((mode) => this.setMode(mode));
+        this.tuning = new TuningPanelController(this.config, (msg) => this.hud.showToast(msg));
+
+        this.paused = false;
+        this.accumulator = 0;
+        this.lastFrameTime = 0;
+
+        this.input = new InputManager({
+          onReset: () => this.resetVehicle(
+            this.arena.mode === ARENA_MODES.CRATES
+              ? "VEÍCULO E CAIXAS REINICIADOS"
+              : "VEÍCULO REINICIADO"
+          ),
+          onPauseToggle: () => this.togglePause(),
+          onTuningToggle: () => this.tuning.toggle(),
+          onModeToggle: () => this.setMode(
+            this.arena.mode === ARENA_MODES.FREE ? ARENA_MODES.CRATES : ARENA_MODES.FREE
+          )
+        });
+
+        this.hud.setModeUI(this.arena.mode);
+        window.addEventListener("resize", () => this.renderer.resize());
+      }
+
+      setMode(mode) {
+        if (this.arena.mode === mode) return;
+        this.arena.setMode(mode);
+        this.scoring.setMode(mode);
+        this.car.reset();
+        this.effects.resetAll();
+        this.camera.snapTo(this.car.x, this.car.y);
+        this.hud.setModeUI(mode);
+        this.hud.showToast(
+          mode === ARENA_MODES.CRATES ? "MODO: CAIXAS DE MADEIRA" : "MODO: PISTA LIVRE"
+        );
+      }
+
+      resetVehicle(toastMessage) {
+        this.car.reset();
+        this.arena.resetAll();
+        this.effects.clearWheelTrails();
+        this.camera.snapTo(this.car.x, this.car.y);
+        this.scoring.cancelActiveDrift();
+        if (toastMessage) this.hud.showToast(toastMessage);
+      }
+
+      togglePause() {
+        this.paused = !this.paused;
+        this.hud.setPaused(this.paused);
+        if (this.paused) {
+          this.input.clearAll();
+        } else {
+          this.lastFrameTime = performance.now();
+        }
+      }
+
+      start() {
+        this.lastFrameTime = performance.now();
+        const loop = (now) => {
+          requestAnimationFrame(loop);
+          const rawDt = Math.min(0.05, Math.max(0, (now - this.lastFrameTime) / 1000));
+          this.lastFrameTime = now;
+
+          if (!this.paused) {
+            this.accumulator += rawDt;
+            while (this.accumulator >= FIXED_DT) {
+              this.car.step(FIXED_DT, this.input.keys);
+              this.arena.updateCones(FIXED_DT, this.car);
+              this.arena.updateCrates(
+                FIXED_DT,
+                this.car,
+                this.effects,
+                this.camera,
+                this.scoring,
+                (msg) => this.hud.showToast(msg)
+              );
+
+              if (this.arena.isOutOfBounds(this.car)) {
+                this.resetVehicle("FORA DOS LIMITES — REINICIADO");
+                this.accumulator = 0;
+                break;
+              }
+
+              this.scoring.update(FIXED_DT, this.car);
+              this.accumulator -= FIXED_DT;
+            }
+
+            this.effects.update(rawDt, this.car);
+            this.camera.update(rawDt, this.car);
+          }
+
+          this.renderer.render(this.arena, this.car, this.effects, this.camera);
+          this.hud.update(this.car, this.scoring, this.arena);
+        };
+        requestAnimationFrame(loop);
+      }
+    }
+
+    const driftSimulator = new Game();
+    driftSimulator.start();
+    window.__DRIFT_SIM__ = driftSimulator;
+  </script>
+</body>
+</html>
